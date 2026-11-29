@@ -192,6 +192,20 @@ module.exports = {
       "Micro NFC"
     ]
   },
+  "nfc-inlay-80x50": {
+    "sku": "INL8050",
+    "name": "NFC RFID Inlay 80×50 mm (213 Inlay)",
+    "page": "/product/nfc-inlay-80x50/",
+    "keywords": [
+      "INL8050",
+      "tag",
+      "nfc",
+      "NFC",
+      "Inlay",
+      "13.56 MHz",
+      "80x50mm"
+    ]
+  },
   "nfc-wristband": {
     "sku": "WRB80",
     "name": "NFC Wristband",
