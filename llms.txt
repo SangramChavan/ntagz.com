@@ -25,6 +25,7 @@ with a GST invoice.
 - NTAG216 Adhesive NFC Tags — high-capacity, for asset tracking — from ₹18/pc
 - UHF RFID Labels (EPC Gen2, 860–960MHz, ~2m read range) — from ₹249/pack of 10
 - NFC Coins (25mm, NTAG215) — durable, for outdoor/embedded use — from ₹20/pc
+- NFC RFID Inlay 80×50 mm (213 inlay, 13.56 MHz, ISO/IEC 14443A, NTAG215-compatible) — bare inlay for card makers/label converters — ₹46.16/pc + GST — https://ntagz.com/product/nfc-inlay-80x50/
 - Mini NFC Tags — for 3D printing, jewellery, smart rings — from ₹16/pc
 - Micro Flex NFC Tags (FPC) — for extremely tight spaces — from ₹75/pc
 - Complete NFC Sample Kit — 70 pcs, one of every product — ₹1,940

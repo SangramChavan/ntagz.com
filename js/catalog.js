@@ -307,6 +307,21 @@
       homeStatic: true
     },
     {
+      id: 'nfc-inlay-80x50',
+      sku: 'INL8050',
+      name: 'NFC RFID Inlay 80×50 mm (213 Inlay)',
+      price: 46.16,
+      unit: 'pc',
+      image: 'images/nfc-inlay-80x50.webp',
+      detail: 'product/nfc-inlay-80x50/',
+      category: 'nfc',
+      homeCategory: 'tag',
+      tags: ['NFC', 'Inlay', '13.56 MHz', '80x50mm'],
+      desc: 'Bare 80 × 50 mm NFC RFID inlay (213 chip, ISO/IEC 14443A, NTAG215-compatible) for card makers and label converters.',
+      home: true,
+      homeStatic: true
+    },
+    {
       id: 'nfc-wristband',
       sku: 'WRB80',
       name: 'NFC Wristband',
