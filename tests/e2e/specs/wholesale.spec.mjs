@@ -3,7 +3,7 @@ import { ADMIN, adminSignIn, activePartner, closePanels } from './helpers.mjs';
 
 // HQ sets the price list through the real Wholesale screen; an Enterprise partner orders at the partner price and the order is paid from the opening stock credit
 // (a gateway payment cannot be driven locally, so the part-payment path is covered by admin/stage2/test-wholesale.cjs). A Smile+ partner has credit and can order.
-test('wholesale: HQ price list, partner orders from stock credit, Smile+ cannot order', async ({ browser }) => {
+test('wholesale: HQ price list, partner orders from stock credit, Smile+ can order', async ({ browser }) => {
   const hq = await (await browser.newContext()).newPage();
   await adminSignIn(hq);
   await hq.goto(ADMIN + '/#/wholesale');
@@ -67,9 +67,8 @@ test('wholesale: HQ price list, partner orders from stock credit, Smile+ cannot 
   await expect(hq.locator('#cmpanel')).toContainText('₹288');
   await hq.locator('#cmpanel').getByRole('button', { name: 'Close' }).click();
 
-  // Smile+: credit exists, but no Wholesale in the menu and the page redirects.
+  // Smile+: since migration 0031 it holds orders.place.own, so Wholesale is in the menu and the ordering page opens.
   const S = await activePartner(browser, hq, 'Smile+', 'Plus');
-  await expect(S.page.getByRole('link', { name: 'Wholesale' })).toHaveCount(0);
-  await S.page.goto(S.page.url().replace(/\/[^/]*$/, '/wholesale'));
-  await expect(S.page.getByRole('heading', { name: /^Welcome,/ })).toBeVisible();
+  await S.page.getByRole('link', { name: 'Wholesale' }).click();
+  await expect(S.page.getByRole('heading', { name: 'Wholesale orders', exact: true })).toBeVisible();
 });
