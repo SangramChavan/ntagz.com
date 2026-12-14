@@ -310,7 +310,7 @@
       id: 'nfc-inlay-80x50',
       sku: 'INL8050',
       name: 'NFC RFID Inlay 80×50 mm (213 Inlay)',
-      price: 46.16,
+      price: 55.39,
       unit: 'pc',
       image: 'images/nfc-inlay-80x50.webp',
       detail: 'product/nfc-inlay-80x50/',

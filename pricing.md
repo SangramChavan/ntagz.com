@@ -20,7 +20,7 @@ For a customer request such as "I need 10 NFC coins", do not compute from this f
 - NTAG 215 Coin 25mm [id: nfc-coin]: ₹20 per pc + 18% GST, minimum order 10 — https://ntagz.com/product/nfc-coin/
 - Mini NFC Tag (3D Printing / Jewellery) [id: mini-nfc-tag]: ₹16 per pc + 18% GST, minimum order 10 — https://ntagz.com/product/mini-nfc-tag/
 - Micro Flex NFC Tag (FPC) [id: micro-flex-fpc]: ₹75 per unit + 18% GST, minimum order 10 — https://ntagz.com/product/micro-flex-fpc/
-- NFC RFID Inlay 80×50 mm (213 Inlay) [id: nfc-inlay-80x50]: ₹46.16 per pc + 18% GST, minimum order 10 — https://ntagz.com/product/nfc-inlay-80x50/
+- NFC RFID Inlay 80×50 mm (213 Inlay) [id: nfc-inlay-80x50]: ₹55.39 per pc + 18% GST, minimum order 10 — https://ntagz.com/product/nfc-inlay-80x50/
 - NFC Wristband [id: nfc-wristband]: ₹80 per pc + 18% GST, minimum order 10
 - NFC Ring — Black, Size 9 [id: nfc-ring-black-9]: ₹399 per pc + 18% GST, minimum order 10
 - NFC Ring — Black, Size 10 [id: nfc-ring-black-10]: ₹399 per pc + 18% GST, minimum order 10
