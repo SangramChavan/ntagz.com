@@ -15,27 +15,27 @@
 // catalogue in D1 (products.price_paise, products.member_discount_pct); prices here are only a fallback if D1 is unreachable.
 // A product must be listed here to be sold through checkout.
 const PRODUCTS = {
-  "sample-kit":                   { price: 1940, fixed: true, allInclusive: false },
-  "black-nfc-card":               { price: 30 },
-  "white-nfc-card":               { price: 25 },
-  "white-inkjet-nfc-card":        { price: 32.8 },
+  "sample-kit":                   { price: 2793.6, fixed: true, allInclusive: false },
+  "black-nfc-card":               { price: 44.5 },
+  "white-nfc-card":               { price: 45.94 },
+  "white-inkjet-nfc-card":        { price: 50.11 },
   "google-review-nfc-card":       { price: 95, moq: 5, moqGroup: "GR" },
   "google-review-nfc-stand-5x5":  { price: 99, allInclusive: true, moq: 5, moqGroup: "GR" },
   "google-review-nfc-stand-10x10":{ price: 149, allInclusive: true, moq: 5, moqGroup: "GR" },
   "google-review-nfc-stand-12x12":{ price: 199, allInclusive: true, moq: 5, moqGroup: "GR" },
   "google-review-nfc-qr-stand-custom-10x10": { price: 2000, allInclusive: true, moq: 1 }, // custom-made, sold singly (the default minimum is 10)
-  "nfc-card-custom-printing":     { price: 75 },
-  "anti-metal-tag":               { price: 20 },
-  "ntag216-adhesive-tag":         { price: 18 },
-  "nfc-coin":                     { price: 20 },
-  "mini-nfc-tag":                 { price: 16 },
-  "micro-flex-fpc":               { price: 75 },
+  "nfc-card-custom-printing":     { price: 108 },
+  "anti-metal-tag":               { price: 37.15 },
+  "ntag216-adhesive-tag":         { price: 28.08 },
+  "nfc-coin":                     { price: 28.8 },
+  "mini-nfc-tag":                 { price: 27.36 },
+  "micro-flex-fpc":               { price: 108 },
   "nfc-wristband":                { price: 80 },
   "nfc-ring-black-9":             { price: 399 },
   "nfc-ring-black-10":            { price: 399 },
   "nfc-ring-white-9":             { price: 399 },
   "nfc-ring-white-10":            { price: 399 },
-  "uhf-rfid-label":               { price: 249, packSize: 10, moq: 1 },
+  "uhf-rfid-label":               { price: 358.56, packSize: 10, moq: 1 },
   "rfid-card-custom-printing":    { price: 75 },
 };
 

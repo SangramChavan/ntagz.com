@@ -2,9 +2,9 @@ const assert = require("node:assert/strict");
 const { calculateTotal, verifySignature, payuHash, verifyPayuResponse } = require("../functions/api/[[path]].js");
 
 async function main() {
-  assert.equal(calculateTotal([{ id: "black-nfc-card", qty: 10 }], "Maharashtra").amount, 394);
-  assert.equal(calculateTotal([{ id: "anti-metal-tag", qty: 500 }], "Maharashtra").amount, 10620);
-  assert.equal(calculateTotal([{ id: "sample-kit", qty: 1 }], "").amount, 2289);
+  assert.equal(calculateTotal([{ id: "black-nfc-card", qty: 10 }], "Maharashtra").amount, 565); // 445 + 18% GST + ₹40 shipping
+  assert.equal(calculateTotal([{ id: "anti-metal-tag", qty: 500 }], "Maharashtra").amount, 19727); // 18,575 less 10% + 18% GST, free shipping
+  assert.equal(calculateTotal([{ id: "sample-kit", qty: 1 }], "").amount, 3297); // 2,793.60 + 18% GST, rounded
   assert.equal(calculateTotal([{ id: "made-up", qty: 10 }], "Maharashtra"), null);
   assert.equal(calculateTotal([{ id: "black-nfc-card", qty: 9 }], "Maharashtra"), null);
   assert.equal(calculateTotal([{ id: "sample-kit", qty: 2 }], "Maharashtra"), null);
@@ -44,7 +44,7 @@ async function main() {
   const checkoutData = await checkout.json();
   assert.equal(checkoutData.action, "https://test.payu.in/_payment");
   assert.equal(await payuHash(checkoutData.fields, payuSalt), checkoutData.fields.hash);
-  assert.equal(checkoutData.fields.amount, "394.00");
+  assert.equal(checkoutData.fields.amount, "565.00");
   assert.equal(checkoutData.fields.surl, "https://ntagz.com/api/payu/success");
   assert.equal(checkoutData.fields.furl, "https://ntagz.com/api/payu/failure");
 

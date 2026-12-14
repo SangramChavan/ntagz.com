@@ -722,6 +722,12 @@
       shRow.style.display = 'flex';
       outSh.textContent = shippingCharge === 0 ? 'Free' : '+ ' + fmt(shippingCharge);
       shRow.className = shippingCharge === 0 ? 'qt-line shipping-free' : 'qt-line';
+    } else if (lineItems.length && !hasAllInc) {
+      /* No state yet: say what shipping will be, so it isn't a surprise at checkout. */
+      shRow.style.display = 'flex';
+      outSh.textContent = netValue >= SHIP.freeAbove ? 'Free'
+        : fmt(SHIP.homeStateRate) + ' in ' + SHIP.homeState + ', ' + fmt(SHIP.restOfIndiaRate) + ' elsewhere';
+      shRow.className = netValue >= SHIP.freeAbove ? 'qt-line shipping-free' : 'qt-line';
     } else {
       shRow.style.display = 'none';
     }
