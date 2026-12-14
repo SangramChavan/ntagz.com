@@ -22,7 +22,7 @@ const fromAddress = (env) => { const m = String(env.MARKETING_FROM || "").match(
 
 // ── Links ────────────────────────────────────────────────────────────────────
 // Product page directories that exist in the repo (product/<dir>/index.html). Anything else links to the order page.
-const PAGES = new Set(["anti-metal-tag", "black-nfc-card", "google-review-nfc-card", "google-review-nfc-card-with-qr", "google-review-nfc-stand", "micro-flex-fpc", "mini-nfc-tag", "nfc-coin", "ntag216-adhesive-tag", "sample-kit", "uhf-rfid-label", "white-inkjet-nfc-card", "white-nfc-card"]);
+const PAGES = new Set(["anti-metal-tag", "black-nfc-card", "google-review-nfc-card", "google-review-nfc-card-with-qr", "google-review-nfc-stand", "micro-flex-fpc", "mini-nfc-tag", "nfc-coin", "nfc-inlay-80x50", "ntag216-adhesive-tag", "sample-kit", "uhf-rfid-label", "white-inkjet-nfc-card", "white-nfc-card"]);
 export const productPath = (id) => (PAGES.has(id) ? `/product/${id}/` : /^google-review-nfc-stand-/.test(id) ? "/product/google-review-nfc-stand/" : "/order.html");
 export const PATH_RE = /^\/[A-Za-z0-9._~\/-]{0,150}$/;
 const imageUrl = (p) => (typeof p === "string" && /^[A-Za-z0-9._\/-]{1,150}$/.test(p) && !p.includes("..") ? `${SITE}/${p.replace(/^\/+/, "")}` : "");

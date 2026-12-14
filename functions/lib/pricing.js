@@ -30,6 +30,7 @@ const PRODUCTS = {
   "nfc-coin":                     { price: 28.8 },
   "mini-nfc-tag":                 { price: 27.36 },
   "micro-flex-fpc":               { price: 108 },
+  "nfc-inlay-80x50":              { price: 55.39 },
   "nfc-wristband":                { price: 80 },
   "nfc-ring-black-9":             { price: 399 },
   "nfc-ring-black-10":            { price: 399 },
