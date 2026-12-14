@@ -67,9 +67,9 @@ const pay = async (rzId, pid) => call("/api/verify-payment", { razorpay_order_id
 
   // ── fallback ──
   sqlite.exec("UPDATE products SET price_paise=9999 WHERE id='anti-metal-tag'"); fresh();
-  r = await call("/api/create-order", { items: [{ id: "anti-metal-tag", qty: 10 }], ...cust }, {}, { ...env, DB: undefined }); assert.equal(r.status, 200); assert.equal((await r.json()).amount, 27600); ok("no database: falls back to built-in prices (₹200 + GST ₹36 + shipping ₹40)");
+  r = await call("/api/create-order", { items: [{ id: "anti-metal-tag", qty: 10 }], ...cust }, {}, { ...env, DB: undefined }); assert.equal(r.status, 200); assert.equal((await r.json()).amount, 47900); ok("no database: falls back to built-in prices (₹371.50 + GST ₹66.87 + shipping ₹40, rounded)");
   const broken = { ...env, DB: { prepare() { throw new Error("D1 down"); }, batch() { throw new Error("D1 down"); } } }; fresh();
-  r = await call("/api/create-order", { items: [{ id: "anti-metal-tag", qty: 10 }], ...cust }, {}, broken); assert.equal(r.status, 200); assert.equal((await r.json()).amount, 27600); ok("database error: falls back to built-in prices instead of failing checkout");
+  r = await call("/api/create-order", { items: [{ id: "anti-metal-tag", qty: 10 }], ...cust }, {}, broken); assert.equal(r.status, 200); assert.equal((await r.json()).amount, 47900); ok("database error: falls back to built-in prices instead of failing checkout");
   r = await call("/api/catalog", undefined, {}, broken); assert.equal(r.status, 503); ok("catalogue endpoint reports 503 (clients keep static prices)");
   global.fetch = realFetch; console.log(`\nall ${n} storefront-sync checks passed`);
 })().catch((e) => { console.error(e); process.exit(1); });

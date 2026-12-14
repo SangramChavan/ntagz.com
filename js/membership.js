@@ -153,7 +153,7 @@
     }
     if (P.live) term('Member prices apply to eligible products only (' + minPct + '% to ' + maxPct + '% off, depending on the product).');
     if (p) term('Points are earned on eligible product value after discounts, without GST or shipping, and added ' + (p.earnOn === 'paid' ? 'once your payment is confirmed' : 'once your order is delivered') + '. Spend them from ' + pts(p.minRedeem) + ' points, up to ' + p.maxRedeemPct + '% of an order. They expire ' + duration(p.validDays) + ' after the day they are earned.');
-    if (ok) term('Terms specific to the membership fee are not published yet. Email hello@ntagz.com before paying if this matters to you.');
+    if (ok) term("Membership fee refunds: You can cancel within 7 days of joining for a full refund if you haven't placed an order at member prices or used reward points. After that the membership fee isn't refundable.");
     $('mPlanMore').hidden = !t.children.length;
   }
   function selectTier(i, quiet) {
@@ -353,7 +353,7 @@
       q('Can I renew early?', [(P.renewWindowDays > 0 ? 'Yes. You can renew from ' + P.renewWindowDays + ' days before your membership ends. ' : 'Once your membership ends you can renew straight away. ') + 'An early renewal starts when your current term ends, so you do not lose any time.']);
     }
     q('Can I shop without membership?', ['Yes. Everything is available at regular prices without a membership, and you can check out as a guest.']);
-    if (fee) q('Is there a refund policy for the membership fee?', ['Terms specific to the membership fee are not published yet. Please email hello@ntagz.com before paying if this matters to you. Product orders follow our'], { text: 'Returns & Refunds Policy.', href: '../terms.html' });
+    if (fee) q('Is there a refund policy for the membership fee?', ["You can cancel within 7 days of joining for a full refund if you haven't placed an order at member prices or used reward points. After that the membership fee isn't refundable. Product orders follow our"], { text: 'Returns & Refunds Policy.', href: '../refund-policy.html' });
   }
 
   /* ── account state: buttons, notes, dashboard ── */

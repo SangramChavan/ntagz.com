@@ -20,15 +20,15 @@ with a GST invoice.
 - Founded: 2022
 
 ## Products
-- NFC Black/White PVC Business Cards (NTAG215/NTAG216) — from ₹25–30/pc
-- Anti-Metal NFC Tags — for equipment/asset tagging on metal surfaces — from ₹20/pc
-- NTAG216 Adhesive NFC Tags — high-capacity, for asset tracking — from ₹18/pc
-- UHF RFID Labels (EPC Gen2, 860–960MHz, ~2m read range) — from ₹249/pack of 10
-- NFC Coins (25mm, NTAG215) — durable, for outdoor/embedded use — from ₹20/pc
+- NFC Black/White PVC Business Cards (NTAG215/NTAG216) — from ₹44.50–45.94/pc
+- Anti-Metal NFC Tags — for equipment/asset tagging on metal surfaces — from ₹37.15/pc
+- NTAG216 Adhesive NFC Tags — high-capacity, for asset tracking — from ₹28.08/pc
+- UHF RFID Labels (EPC Gen2, 860–960MHz, ~2m read range) — from ₹358.56/pack of 10
+- NFC Coins (25mm, NTAG215) — durable, for outdoor/embedded use — from ₹28.80/pc
 - NFC RFID Inlay 80×50 mm (213 inlay, 13.56 MHz, ISO/IEC 14443A, NTAG215-compatible) — bare inlay for card makers/label converters — ₹55.39/pc + GST — https://ntagz.com/product/nfc-inlay-80x50/
-- Mini NFC Tags — for 3D printing, jewellery, smart rings — from ₹16/pc
-- Micro Flex NFC Tags (FPC) — for extremely tight spaces — from ₹75/pc
-- Complete NFC Sample Kit — 70 pcs, one of every product — ₹1,940
+- Mini NFC Tags — for 3D printing, jewellery, smart rings — from ₹27.36/pc
+- Micro Flex NFC Tags (FPC) — for extremely tight spaces — from ₹108/pc
+- Complete NFC Sample Kit — 70 pcs, one of every product — ₹2,793.60
 
 ## Key Pages
 - [Homepage & Full Product Catalog](https://ntagz.com/): all products, specs, FAQs, and pricing
