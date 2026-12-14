@@ -12,6 +12,7 @@ update:
   micro-flex-fpc.jpeg          — Micro Flex (FPC) size-variant photo
   mini-nfc-tag.jpeg            — Mini NFC Tag product photo
   mini-nfc-tag-spec.jpeg       — Mini NFC Tag spec readout (21×11mm, Mifare Ultralight)
+  nfc-inlay-80x50.webp         — NFC RFID Inlay 80×50 mm (213) product infographic
   nfc-coin.jpeg                — NFC Coin 25mm product photo
   nfc-coin-spec.jpeg           — NFC Coin spec readout
   nfc-adhesive-tag.jpg         — NTAG216 Adhesive Tag product photo
