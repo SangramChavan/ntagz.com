@@ -7,7 +7,7 @@
     "test": "playwright test"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.1",
-    "wrangler": "4.169.0"
+    "@playwright/test": "^1.66.0",
+    "wrangler": "4.173.1"
   }
 }
