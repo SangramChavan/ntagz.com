@@ -14,6 +14,7 @@ fresh() {
   for _ in $(seq 1 40); do curl -s http://localhost:$PORT/api/orders | grep -q "Not signed in" && break; sleep 2; done
 }
 printf 'ADMIN_EMAILS=admin@example.test\nDEV_OTP_ECHO=1\nDEV_NOTIFY_ECHO=1\n' > .dev.vars
+node test/label.mjs
 fresh; node test/smoke.mjs; node test/products.mjs; node test/payments-manual.mjs
 fresh; node test/fulfilment.mjs
 fresh; node test/notifications.mjs
