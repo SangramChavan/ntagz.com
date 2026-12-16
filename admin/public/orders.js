@@ -223,6 +223,27 @@ function editItemsDialog(o) {
   });
 }
 
+// ── shipping label (4×6 in, printed via @media print in style.css) ───
+const SHIP_FROM = ["Ambivert Technologies Pvt Ltd (ntagz)", "Excellaa Plazzo, A107, near Bharat Petrol Pump,", "Ambegaon Budruk, Pune, Maharashtra 411046", "Ph: +91 99601 60016 · GSTIN: 27AAPCA8177N1ZQ"];
+// Money: PREPAID only when recorded paid AND nothing is owed; COD shows what the courier must collect.
+const labelPayment = (o) => {
+  if (o.payment_status === "paid" && !(o.outstanding_paise > 0)) return "PREPAID";
+  const due = o.outstanding_paise > 0 ? orderMoney(o, o.outstanding_paise) : "";
+  if (o.payment_method === "cod" && due) return "COD · Collect " + due;
+  return "PAYMENT PENDING" + (due ? " · " + due : "");
+};
+function printShipLabel(o) {
+  const s = o.shipments[o.shipments.length - 1];
+  const place = [o.city, o.state, o.pincode].filter(Boolean).join(", ");
+  $("shiplabel").replaceChildren(
+    el("div", { class: "lb-pay" }, labelPayment(o)),
+    el("div", { class: "lb-to" }, el("small", {}, "SHIP TO"), el("b", {}, o.name || "—"), el("div", {}, o.address || "—"), el("div", { class: "lb-pin" }, place), o.market === "INTL" ? el("div", { class: "lb-pin" }, o.country || "") : "", el("div", {}, "Ph: " + (o.phone || "—"))),
+    el("div", {}, el("small", {}, "COURIER / AWB"), el("div", {}, s ? s.courier : ""), el("div", { class: "lb-awb" }, s ? s.awb : "")),
+    el("div", {}, el("small", {}, `ORDER ${orderRef(o)} · ${when(o.created_at)}`), el("div", {}, itemsText(o))),
+    el("div", { class: "lb-from" }, el("small", {}, "FROM / RETURN TO"), ...SHIP_FROM.map((l) => el("div", {}, l))));
+  window.print();
+}
+
 // ── order side panel ─────────────────────────────────────────────────
 function copyBtn(text) { return el("button", { class: "btn small", type: "button", onclick: async (e) => { try { await navigator.clipboard.writeText(text); e.target.textContent = "Copied"; setTimeout(() => { e.target.textContent = "Copy"; }, 1500); } catch { toast("Copy failed", true); } } }, "Copy"); }
 const row = (k, v) => [el("dt", {}, k), el("dd", {}, v)];
@@ -249,6 +270,7 @@ async function openOrder(id, preloaded) {
     el("div", { class: "panel-head" }, el("div", {}, el("h2", { id: "optitle", class: "h0" }, "Order " + orderRef(o)), el("div", {}, payPill(o), fulPill(o), priPill(o), o.is_preorder ? el("span", { class: "pill pre" }, "Pre-order") : "")), el("button", { class: "btn small", type: "button", "aria-label": "Close", onclick: () => $("opanel").close() }, "✕")),
     el("div", { class: "opanel-body" },
       o.track_url ? el("button", { class: "btn small", type: "button", onclick: async () => { try { await navigator.clipboard.writeText(o.track_url); toast("Tracking link copied"); } catch { toast("Copy failed", true); } } }, "Copy customer tracking link") : "",
+      ["cancelled", "returned"].includes(o.status) ? "" : el("button", { class: "btn small", type: "button", onclick: () => printShipLabel(o) }, "Print shipping label"),
       el("div", { class: "next" }, primary ? actionBtn(primary, true) : el("span", { class: "sub" }, o.actions.length ? "" : `This order is ${o.status_label.toLowerCase()}.`), ...others.map((a) => actionBtn(a, false))),
       manualPay ? el("button", { class: "btn", type: "button", onclick: () => paymentDialog(o) }, ["cash", "cod"].includes(o.payment_method) ? "Mark cash as received" : "Record payment received") : "",
       manualPay && ["upi", "bank", "whatsapp"].includes(o.payment_method) && o.market !== "INTL" && window.openPayLinkFor ? el("button", { class: "btn", type: "button", onclick: () => { $("opanel").close(); window.openPayLinkFor(o.id); } }, "Send payment link") : "",
