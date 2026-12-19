@@ -6,10 +6,10 @@ async function post(path, body) {
 }
 $("f").addEventListener("submit", async (e) => {
   e.preventDefault();
-  $("msg").textContent = ""; $("go").disabled = true;
+  $("msg").textContent = ""; $("msg").classList.remove("info"); $("go").disabled = true;
   if (stage === "email") {
     const r = await post("/api/auth/request", { email: $("email").value });
-    if (r.ok) { stage = "otp"; $("otpWrap").hidden = false; $("otp").focus(); $("go").textContent = "Sign in"; $("msg").textContent = "If that email is authorised, a code was sent."; }
+    if (r.ok) { stage = "otp"; $("otpWrap").hidden = false; $("otp").focus(); $("go").textContent = "Sign in"; $("msg").classList.add("info"); $("msg").textContent = "If that email is allowed, a code is on its way. It can take a minute."; }
     else $("msg").textContent = r.data.error || "Could not send code";
   } else {
     const r = await post("/api/auth/verify", { email: $("email").value, otp: $("otp").value });

@@ -74,7 +74,7 @@ async function load() {
       el("td", {}, payPill(o), el("div", { class: "sub" }, methodTxt(o))), el("td", {}, fulPill(o), priPill(o), window.intlPills ? window.intlPills(o) : "", o.is_preorder ? el("span", { class: "pill pre" }, "Pre-order") : "", dispatchLine(o), buildLine(o)),
       el("td", {}, orderMoney(o, o.total)), el("td", {}, o.courier || "—"), el("td", { class: "mono" }, o.tracking_id || "—"))));
   } catch (e) {
-    $("list").replaceChildren(el("p", { class: "msg" }, "Could not load orders: " + e.message, " ", el("button", { class: "btn small", type: "button", onclick: load }, "Retry")));
+    $("list").replaceChildren(loadError("Could not load orders: " + e.message, load)); $("rows").replaceChildren(el("tr", {}, el("td", { colspan: "9" }, loadError("Could not load orders: " + e.message, load))));
   }
 }
 function clearO() { O.view = ""; for (const id of ["q", "payment_method", "market", "country", "quote_status", "dispatch", "from", "to"]) $(id).value = ""; O.page = 1; persistO(); drawChips(); load(); }
@@ -269,11 +269,11 @@ async function openOrder(id, preloaded) {
   $("opanel").replaceChildren(
     el("div", { class: "panel-head" }, el("div", {}, el("h2", { id: "optitle", class: "h0" }, "Order " + orderRef(o)), el("div", {}, payPill(o), fulPill(o), priPill(o), o.is_preorder ? el("span", { class: "pill pre" }, "Pre-order") : "")), el("button", { class: "btn small", type: "button", "aria-label": "Close", onclick: () => $("opanel").close() }, "✕")),
     el("div", { class: "opanel-body" },
-      o.track_url ? el("button", { class: "btn small", type: "button", onclick: async () => { try { await navigator.clipboard.writeText(o.track_url); toast("Tracking link copied"); } catch { toast("Copy failed", true); } } }, "Copy customer tracking link") : "",
-      ["cancelled", "returned"].includes(o.status) ? "" : el("button", { class: "btn small", type: "button", onclick: () => printShipLabel(o) }, "Print shipping label"),
-      el("div", { class: "next" }, primary ? actionBtn(primary, true) : el("span", { class: "sub" }, o.actions.length ? "" : `This order is ${o.status_label.toLowerCase()}.`), ...others.map((a) => actionBtn(a, false))),
-      manualPay ? el("button", { class: "btn", type: "button", onclick: () => paymentDialog(o) }, ["cash", "cod"].includes(o.payment_method) ? "Mark cash as received" : "Record payment received") : "",
-      manualPay && ["upi", "bank", "whatsapp"].includes(o.payment_method) && o.market !== "INTL" && window.openPayLinkFor ? el("button", { class: "btn", type: "button", onclick: () => { $("opanel").close(); window.openPayLinkFor(o.id); } }, "Send payment link") : "",
+      // Next step first, then payment, then the small tools, each on its own row so the main action stands out.
+      el("div", { class: "o-acts" },
+        el("div", { class: "next" }, primary ? actionBtn(primary, true) : el("span", { class: "sub" }, o.actions.length ? "" : `This order is ${o.status_label.toLowerCase()}.`), ...others.map((a) => actionBtn(a, false))),
+        manualPay ? el("div", { class: "o-row" }, el("button", { class: "btn", type: "button", onclick: () => paymentDialog(o) }, ["cash", "cod"].includes(o.payment_method) ? "Mark cash as received" : "Record payment received"), manualPay && ["upi", "bank", "whatsapp"].includes(o.payment_method) && o.market !== "INTL" && window.openPayLinkFor ? el("button", { class: "btn", type: "button", onclick: () => { $("opanel").close(); window.openPayLinkFor(o.id); } }, "Send payment link") : "") : "",
+        el("div", { class: "o-row" }, o.track_url ? el("button", { class: "btn small", type: "button", onclick: async () => { try { await navigator.clipboard.writeText(o.track_url); toast("Tracking link copied"); } catch { toast("Copy failed", true); } } }, "Copy customer tracking link") : "", ["cancelled", "returned"].includes(o.status) ? "" : el("button", { class: "btn small", type: "button", onclick: () => printShipLabel(o) }, "Print shipping label"))),
       ...(window.intlOrderSection ? window.intlOrderSection(o) : []),
       ...preorderSection(o),
       el("h3", { class: "sec" }, "Customer"), el("dl", {}, ...row("Name", o.name || "—"), ...row("Phone", o.phone ? phoneLink(o) : "—"), ...row("Email", o.email || "—"), ...row("Ship to", [o.address, o.state, o.pincode].filter(Boolean).join(", ") || "—"), ...row("GSTIN", o.gstin || "—")),

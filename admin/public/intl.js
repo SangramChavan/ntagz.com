@@ -102,7 +102,7 @@
       const [s, p, e] = await Promise.all([api("/api/intl/settings"), api("/api/intl/products"), api("/api/intl/enquiries")]);
       S.data = s; S.enq = e.enquiries; S.products = p.products;
       render();
-    } catch (e) { $("intl").replaceChildren(el("p", { class: "msg" }, "Could not load: " + e.message + " (apply migration 0019 first if this is new)", " ", el("button", { class: "btn small", type: "button", onclick: loadIntl }, "Retry"))); }
+    } catch (e) { $("intl").replaceChildren(loadError("Could not load: " + e.message + " (apply migration 0019 first if this is new)", loadIntl)); }
   }
 
   function settingsCard() {

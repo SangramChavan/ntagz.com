@@ -19,7 +19,7 @@ async function ldLoad() {
   try {
     const p = new URLSearchParams(); if (LD.stage) p.set("status", LD.stage); if (LD.q) p.set("q", LD.q);
     LD.data = await ldCall("/api/v1/admin/leads?" + p);
-  } catch (e) { ldRoot().replaceChildren(el("p", { class: "sub" }, "Could not load leads: " + e.message)); return; }
+  } catch (e) { ldRoot().replaceChildren(loadError("Could not load leads: " + e.message, ldLoad, "Leads")); return; }
   ldRender();
 }
 
@@ -28,7 +28,7 @@ function ldRender() {
   const search = el("input", { id: "ldq", type: "search", placeholder: "Search business, contact, phone or Partner ID", "aria-label": "Search leads", autocomplete: "off", value: LD.q });
   let t; search.addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => { LD.q = search.value.trim(); ldLoad().then(() => { const s = $("ldq"); if (s) { s.focus(); s.setSelectionRange(s.value.length, s.value.length); } }); }, 300); });
   const chips = el("div", { class: "chips", role: "group", "aria-label": "Lead status" }, LD_CHIPS.map(([k, l]) =>
-    el("button", { class: "chip", type: "button", "aria-pressed": String(LD.stage === k), onclick: () => { LD.stage = k; ldLoad(); } }, `${l} (${k ? d.counts[k] : total})`)));
+    el("button", { class: "chip", type: "button", "aria-pressed": String(LD.stage === k), onclick: () => { LD.stage = k; ldLoad(); } }, `${l} (${k ? (d.counts[k] ?? 0) : total})`)));
   const list = d.items.length
     ? d.items.map((l) => el("div", { class: "card pn-card" },
         el("div", { class: "pn-main" },

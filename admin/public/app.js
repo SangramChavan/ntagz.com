@@ -19,3 +19,47 @@ async function api(path, body) {
 }
 $("out").onclick = async () => { await api("/api/auth/logout", {}); location.reload(); };
 api("/api/me").then((m) => { $("who").textContent = m.email; }).catch(() => {});
+
+// ── shell: sidebar menu (drawer on small screens), page title, skip link ──
+const NAV_MQ = window.matchMedia("(min-width: 1200px)");
+function setMenu(open) {
+  document.body.classList.toggle("nav-open", open);
+  $("menu").setAttribute("aria-expanded", String(open));
+  $("scrim").hidden = !open;
+  if (open) setTimeout(() => ($("sidebar").querySelector("a[aria-current=page]") || $("nav-orders")).focus(), 30); // after the drawer is visible
+}
+$("menu").onclick = () => setMenu(true);
+$("menuclose").onclick = () => { setMenu(false); $("menu").focus(); };
+$("scrim").onclick = () => setMenu(false);
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && document.body.classList.contains("nav-open") && !document.querySelector("dialog[open]")) { setMenu(false); $("menu").focus(); } });
+NAV_MQ.addEventListener("change", () => setMenu(false));
+document.querySelectorAll(".sb-nav a").forEach((a) => a.addEventListener("click", () => setMenu(false)));
+document.querySelector(".skip").addEventListener("click", (e) => { e.preventDefault(); $("content").focus(); }); // a "#content" hash would change the section
+function syncTitle() {
+  const h = location.hash.split("?")[0] || "#/orders";
+  const a = [...document.querySelectorAll(".sb-nav a")].find((x) => h.startsWith(x.getAttribute("href"))) || $("nav-orders");
+  const name = a.textContent.trim();
+  document.title = "NTAGZ Admin — " + name; $("curview").textContent = name;
+}
+window.addEventListener("hashchange", syncTitle); syncTitle();
+
+// One look for every "could not load" state: a short message and a Retry button. Shown in the table too, since the card list is hidden on wide screens.
+function loadError(text, retry, title) {
+  return el("div", { class: "state-err", role: "alert" }, title ? el("h1", { class: "pv-title" }, title) : "", el("p", {}, text), retry ? el("button", { class: "btn small", type: "button", onclick: retry }, "Retry") : "");
+}
+
+// Orders: rarely used filters sit behind "More filters", which shows how many of them are set and opens by itself when any is.
+(function () {
+  const btn = $("ofmore"), box = $("ofx"); if (!btn || !box) return;
+  const ids = ["market", "country", "quote_status", "from", "to"];
+  const sync = (force) => {
+    const n = ids.filter((id) => $(id).value).length;
+    if (force !== undefined) box.hidden = !force; else if (n) box.hidden = false;
+    btn.setAttribute("aria-expanded", String(!box.hidden));
+    btn.textContent = (box.hidden ? "More filters" : "Fewer filters") + (n ? ` (${n})` : "");
+  };
+  btn.onclick = () => sync(box.hidden);
+  $("filters").addEventListener("input", () => sync()); $("filters").addEventListener("change", () => sync());
+  $("oclear").addEventListener("click", () => setTimeout(() => sync(false), 0));
+  window.addEventListener("DOMContentLoaded", () => setTimeout(() => sync(), 0));
+})();

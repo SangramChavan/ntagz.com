@@ -18,7 +18,7 @@ async function qtCall(path, body) {
 
 async function qtLoad() {
   try { const p = new URLSearchParams(); if (QT.status) p.set("status", QT.status); if (QT.q) p.set("q", QT.q); QT.data = await qtCall("/api/v1/admin/quotes?" + p); }
-  catch (e) { qtRoot().replaceChildren(el("p", { class: "sub" }, "Could not load quotations: " + e.message)); return; }
+  catch (e) { qtRoot().replaceChildren(loadError("Could not load quotations: " + e.message, qtLoad, "Quotes")); return; }
   qtRender();
 }
 
@@ -27,7 +27,7 @@ function qtRender() {
   const search = el("input", { id: "qtq", type: "search", placeholder: "Search quotation number, lead, partner or Partner ID", "aria-label": "Search quotations", autocomplete: "off", value: QT.q });
   let t; search.addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => { QT.q = search.value.trim(); qtLoad().then(() => { const s = $("qtq"); if (s) { s.focus(); s.setSelectionRange(s.value.length, s.value.length); } }); }, 300); });
   const chips = el("div", { class: "chips", role: "group", "aria-label": "Quotation status" }, QT_CHIPS.map(([k, l]) =>
-    el("button", { class: "chip", type: "button", "aria-pressed": String(QT.status === k), onclick: () => { QT.status = k; qtLoad(); } }, `${l} (${k ? d.counts[k] : total})`)));
+    el("button", { class: "chip", type: "button", "aria-pressed": String(QT.status === k), onclick: () => { QT.status = k; qtLoad(); } }, `${l} (${k ? (d.counts[k] ?? 0) : total})`)));
   const list = d.items.length
     ? d.items.map((x) => el("div", { class: "card pn-card" },
         el("div", { class: "pn-main" },

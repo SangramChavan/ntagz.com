@@ -25,7 +25,7 @@ async function loadPricing() {
     restoreDraft(PR.data.version);
     if (!PR.basket.length) PR.basket = defaultBasket();
     await previewDraft();
-  } catch (e) { $("pricing").replaceChildren(el("p", { class: "msg" }, "Could not load pricing: " + e.message, " ", el("button", { class: "btn small", type: "button", onclick: loadPricing }, "Retry"))); }
+  } catch (e) { $("pricing").replaceChildren(loadError("Could not load pricing: " + e.message, loadPricing)); }
 }
 function defaultBasket() {
   const ok = PR.data.products.filter((p) => p.sellable && p.active && !p.fixed && p.member_discount_pct > 0);
