@@ -110,8 +110,8 @@ async function loadProducts() {
       el("td", { class: "mono" }, p.sku), el("td", {}, p.category), el("td", {}, priceInput(p)),
       el("td", {}, stockInput(p), stockNote(p)), el("td", {}, statusSwitch(p)), el("td", {}, actions(p)))));
   } catch (e) {
-    $("plist").replaceChildren(el("p", { class: "msg" }, "Could not load products: " + e.message, " ", el("button", { class: "btn small", type: "button", onclick: loadProducts }, "Retry")));
-    $("prows").replaceChildren();
+    $("plist").replaceChildren(loadError("Could not load products: " + e.message, loadProducts));
+    $("prows").replaceChildren(el("tr", {}, el("td", { colspan: "7" }, loadError("Could not load products: " + e.message, loadProducts))));
   }
 }
 const refresh = () => Promise.all([loadSummary(), loadProducts()]);

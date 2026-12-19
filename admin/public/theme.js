@@ -2,7 +2,7 @@
 // Loaded in <head> (not deferred) so the right colors apply before first paint. External file: the admin CSP forbids inline scripts.
 (function () {
   var KEY = "ntagz.admin.theme", MODES = ["auto", "light", "dark"];
-  var LABEL = { auto: "Auto", light: "Light", dark: "Dark" }, NAME = { auto: "Theme: automatic (follows your device)", light: "Theme: light", dark: "Theme: dark" };
+  var LABEL = { auto: "Theme: auto", light: "Theme: light", dark: "Theme: dark" }, NAME = { auto: "Theme: automatic (follows your device)", light: "Theme: light", dark: "Theme: dark" };
   function read() { try { var v = localStorage.getItem(KEY); return MODES.indexOf(v) >= 0 ? v : "auto"; } catch (e) { return "auto"; } }
   function apply(mode) {
     if (mode === "auto") document.documentElement.removeAttribute("data-theme");

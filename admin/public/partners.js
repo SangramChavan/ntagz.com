@@ -37,7 +37,7 @@ async function pnLoad() {
   try {
     const p = new URLSearchParams(); if (PN.stage) p.set("stage", PN.stage); if (PN.q) p.set("q", PN.q);
     PN.data = await pnCall("/api/v1/admin/partner-applications?" + p);
-  } catch (e) { root.replaceChildren(el("p", { class: "sub" }, "Could not load partners: " + e.message)); return; }
+  } catch (e) { root.replaceChildren(loadError("Could not load partners: " + e.message, pnLoad, "Partners")); return; }
   pnRender();
 }
 
@@ -46,7 +46,7 @@ function pnRender() {
   const search = el("input", { id: "pnq", type: "search", placeholder: "Search business, city, Partner ID or email", "aria-label": "Search partners", autocomplete: "off", value: PN.q });
   let t; search.addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => { PN.q = search.value.trim(); pnLoad().then(() => { const s = $("pnq"); if (s) { s.focus(); s.setSelectionRange(s.value.length, s.value.length); } }); }, 300); });
   const chips = el("div", { class: "chips", role: "group", "aria-label": "Partner queue" }, PN_STAGES.map(([k, l]) => {
-    const n = k ? d.counts[k] : null;
+    const n = k ? (d.counts[k] ?? 0) : null;
     return el("button", { class: "chip", type: "button", "aria-pressed": String(PN.stage === k), onclick: () => { PN.stage = k; pnLoad(); } }, n === null ? l : `${l} (${n})`);
   }));
   const list = d.items.length

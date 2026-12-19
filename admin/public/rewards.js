@@ -13,7 +13,7 @@ async function loadRewards() {
     const [d, c] = await Promise.all([api("/api/rewards"), api("/api/campaigns")]);
     RW.data = d; RW.camps = c; RW.settings = { ...d.settings }; RW.tiers = d.tiers.map((t) => ({ ...t })); RW.dirty = false;
     renderRewards();
-  } catch (e) { $("rewards").replaceChildren(el("p", { class: "msg" }, "Could not load rewards: " + e.message, " ", el("button", { class: "btn small", type: "button", onclick: loadRewards }, "Retry"))); }
+  } catch (e) { $("rewards").replaceChildren(loadError("Could not load rewards: " + e.message, loadRewards)); }
 }
 
 const card = (title, sub, ...kids) => el("section", { class: "pcard" }, el("div", { class: "pcard-head" }, el("h2", {}, title)), sub ? el("p", { class: "sub" }, sub) : "", ...kids);
