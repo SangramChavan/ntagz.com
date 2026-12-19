@@ -2713,6 +2713,45 @@
       .product-meta { flex-direction: column; align-items: stretch; }
     }
 
+    /* Compact cards: more products per screen. Text stays >= 12px, the order
+       button stays >= 44px tall, photos keep their shape (object-fit: contain). */
+    .product-badge { top: 8px; left: 8px; padding: 4px 8px; }
+    .tech-badge { top: 8px; right: 8px; padding: 4px 8px; }
+    .carousel-label { top: 8px; right: 8px; }
+    .product-desc { -webkit-line-clamp: 2; max-height: 3em; line-height: 1.5; margin-bottom: 10px; }
+    .product-meta { gap: 8px; }
+    .add-btn, .add-btn-wa { padding: 10px 12px; font-size: 14px; }
+    .price-opt { padding: 6px 8px; }
+    .dual-price-meta .price-options { gap: 6px; }
+    .price-opt-val { font-size: 16px; }
+    .price-opt-label { font-size: 11px; }
+    @media (max-width: 767px) {
+      .product-info { padding: 10px; }
+      /* Chips repeat the NFC/RFID badge and the name; on phones they cost a row or two per card. */
+      .product-tags { display: none; }
+      .product-badge, .tech-badge { font-size: 11px; letter-spacing: 0.04em; }
+      /* Boxes around each of the two prices doubled that card's height on a phone. */
+      .dual-price-meta .price-opt { background: none; border: 0; border-radius: 0; padding: 0; }
+      .dual-price-meta .price-opt + .price-opt { border-top: 1px solid var(--paper); padding-top: 6px; }
+    }
+    @media (min-width: 768px) {
+      .product-info { padding: 14px; }
+      .product-img { aspect-ratio: 16 / 11; }
+    }
+    @media (min-width: 1024px) { .products-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; } }
+    @media (min-width: 1200px) {
+      .products-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+      .product-name { font-size: 15px; }
+    }
+    /* Two-price cards (blank / printed): one slim row per option instead of two tall boxes,
+       so that card no longer makes its whole row taller. */
+    @media (min-width: 768px) {
+      .dual-price-meta .price-options { grid-template-columns: 1fr; }
+      .dual-price-meta .price-opt { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+      .dual-price-meta .price-opt-label { margin-bottom: 0; white-space: nowrap; }
+      .dual-price-meta .price-opt-val { white-space: nowrap; }
+    }
+
     /* Small-text floor */
     .sec-eyebrow, .price-from, .price-gst, .card-type { font-size: 12px; }
 
