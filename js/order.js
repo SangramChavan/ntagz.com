@@ -236,7 +236,7 @@
     renderGroupNote();
   }
 
-  /* Google Review (GR*) lines each need their own MOQ and must also total GROUP_MOQ together. */
+  /* Lines sharing a moqGroup must also total GROUP_MOQ together (no product uses a group today). */
   function groupShortfall() {
     var q = {};
     selectedIds.forEach(function (id) { q[id] = quantities[id] || 0; });
@@ -249,7 +249,7 @@
     var note = document.createElement('div');
     note.id = 'groupMoqNote'; note.setAttribute('role', 'alert');
     note.style.cssText = 'margin:10px 0;padding:10px 12px;border-radius:8px;background:#FFF4E5;color:#7A4A00;font-size:14px';
-    note.textContent = 'Google Review products: minimum ' + g.min + ' pieces in total across these items (you have ' + g.have + '). Add ' + (g.min - g.have) + ' more to continue.';
+    note.textContent = 'These products need a minimum of ' + g.min + ' pieces in total across these items (you have ' + g.have + '). Add ' + (g.min - g.have) + ' more to continue.';
     $('selectedItems').appendChild(note);
   }
 
