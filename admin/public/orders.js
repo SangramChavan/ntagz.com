@@ -72,7 +72,7 @@ async function load() {
       el("td", { class: "mono" }, orderRef(o)), el("td", {}, when(o.created_at)), el("td", {}, o.name || "Guest", el("div", { class: "sub" }, phoneLink(o))),
       el("td", { class: "oitems" }, itemsText(o)),
       el("td", {}, payPill(o), el("div", { class: "sub" }, methodTxt(o))), el("td", {}, fulPill(o), priPill(o), window.intlPills ? window.intlPills(o) : "", o.is_preorder ? el("span", { class: "pill pre" }, "Pre-order") : "", dispatchLine(o), buildLine(o)),
-      el("td", {}, orderMoney(o, o.total)), el("td", {}, o.courier || "—"), el("td", { class: "mono" }, o.tracking_id || "—"))));
+      el("td", { class: "num" }, orderMoney(o, o.total)), el("td", {}, o.courier || "—"), el("td", { class: "mono" }, o.tracking_id || "—"))));
   } catch (e) {
     $("list").replaceChildren(loadError("Could not load orders: " + e.message, load)); $("rows").replaceChildren(el("tr", {}, el("td", { colspan: "9" }, loadError("Could not load orders: " + e.message, load))));
   }

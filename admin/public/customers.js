@@ -110,9 +110,9 @@ async function render() {
   if (r.page === "overview" || r.page === "settings") S.dirHash = r.page === "overview" ? h : S.dirHash;
   root.replaceChildren(p("Loading…"));
   S.dirApi = null;
-  try { await ensureSettings(r.page === "settings"); } catch (e) { if (tok === S.tok) root.replaceChildren(errBox(e, () => { S.hash = null; render(); })); return; }
+  try { await ensureSettings(r.page === "settings"); } catch (e) { if (tok === S.tok) root.replaceChildren(el("h1", { class: "pv-title" }, "Customers"), errBox(e, () => { S.hash = null; render(); })); return; }
   if (tok !== S.tok) return;
-  if (!S.perms.view) { root.replaceChildren(el("div", { class: "pcard" }, el("h2", { class: "h0" }, "No access"), p("You do not have permission to view customers."))); return; }
+  if (!S.perms.view) { root.replaceChildren(el("h1", { class: "pv-title" }, "Customers"), el("div", { class: "pcard" }, el("h2", { class: "h0" }, "No access"), p("You do not have permission to view customers."))); return; }
   const body = shell(r.page);
   if (r.page === "overview") {
     const kp = el("div", { class: "crm-kpis" }), dir = el("div");

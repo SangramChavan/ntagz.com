@@ -26,6 +26,7 @@ function setMenu(open) {
   document.body.classList.toggle("nav-open", open);
   $("menu").setAttribute("aria-expanded", String(open));
   $("scrim").hidden = !open;
+  $("content").inert = open; document.querySelector(".topbar").inert = open; // keyboard and screen readers stay inside the open menu
   if (open) setTimeout(() => ($("sidebar").querySelector("a[aria-current=page]") || $("nav-orders")).focus(), 30); // after the drawer is visible
 }
 $("menu").onclick = () => setMenu(true);
