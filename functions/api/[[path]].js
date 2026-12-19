@@ -800,7 +800,14 @@ async function membershipAdd(env, request, base) {
   if (!(await hasCheckoutMembershipSchema(env))) return { error: "Membership can't be added at checkout right now", status: 409 };
   const active = await env.DB.prepare("SELECT 1 x FROM memberships WHERE user_id=? AND status='active' AND expires_at>unixepoch() LIMIT 1").bind(uid).first();
   if (active) return { error: "You already have an active membership", code: "already_member", status: 409 };
-  return { member: { settings, paid: true, loyalty: base ? base.loyalty : null, userId: uid }, fee: { paise: settings.feePaise, rupees: settings.feePaise / 100, days: settings.durationDays } };
+  const firstTime = await isFirstMembership(env, uid);
+  return { member: { settings, paid: true, loyalty: base ? base.loyalty : null, userId: uid }, fee: { paise: settings.feePaise, rupees: settings.feePaise / 100, days: settings.durationDays, firstTime } };
+}
+
+// The welcome credit is for a customer's first membership only: anyone who has held one before (expired, cancelled) is renewing.
+async function isFirstMembership(env, uid) {
+  if (!uid) return true; // a guest is shown the first-time numbers; the credit itself is only granted once they sign in and pay
+  return !(await env.DB.prepare("SELECT 1 x FROM memberships WHERE user_id=? LIMIT 1").bind(uid).first());
 }
 
 // The single entry point that prices a cart for quote, Razorpay and PayU: the caller's own member context, plus membership when asked.
@@ -816,7 +823,11 @@ async function pricedCheckout(env, request, body, pricing) {
   }
   const pc = await pricedCart(env, request, member, body.items, typeof body.state === "string" ? body.state.slice(0, 50) : "", pricing, await campaignsFor(request, env, member), body.redeemPoints);
   if (pc.error) return pc;
-  if (add) { pc.total.amount += add.fee.rupees; pc.total.membershipFeePaise = add.fee.paise; pc.total.membershipDays = add.fee.days; }
+  if (add) {
+    // The welcome credit comes off the fee (never off the products, so GST and invoices are unchanged): the customer pays fee - credit for membership.
+    const credit = PRICING.welcomeCreditFor(add.member.settings, pc.total, add.fee.firstTime);
+    pc.total.amount += (add.fee.paise - credit) / 100; pc.total.membershipFeePaise = add.fee.paise; pc.total.welcomeCreditPaise = credit; pc.total.membershipDays = add.fee.days;
+  }
   // Every order is made to order: it carries a working-day processing target. A paid member (or buying membership now) gets
   // the shorter priority target; priority is only ever GRANTED at verified payment (finalizeOrder/offline), never here.
   const dcfg = (await loadMemberSettings(env)).dispatch || DISPATCH.fromCfg({});
@@ -837,11 +848,17 @@ async function membershipOffer(env, request, body, base, pricing) {
   const withCtx = { settings, paid: true, loyalty: base ? base.loyalty : null };
   const [without, withM] = [calculateTotal(body.items, state, base, pricing, await campaignsFor(request, env, base)), calculateTotal(body.items, state, withCtx, pricing, await campaignsFor(request, env, withCtx))];
   if (!without || !withM) return { show: false, state: "off" };
-  const savingsPaise = (without.amount - withM.amount) * 100, withoutPaise = without.amount * 100, withPaise = withM.amount * 100 + settings.feePaise;
+  const firstTime = await isFirstMembership(env, uid);
+  const welcomeCreditPaise = PRICING.welcomeCreditFor(settings, withM, firstTime);
+  const savingsPaise = (without.amount - withM.amount) * 100, withoutPaise = without.amount * 100, withPaise = withM.amount * 100 + settings.feePaise - welcomeCreditPaise;
+  const netPaise = withoutPaise - withPaise;
   const dcfg = settings.dispatch || DISPATCH.fromCfg({});
-  // Only worth interrupting checkout when membership actually lowers this cart's price; otherwise a quiet link is enough (show:false keeps the numbers).
+  // The choice is only shown when joining makes TODAY's total lower than not joining (member prices + fee - welcome credit < regular total).
+  // Otherwise (show:false) checkout shows one quiet line about membership instead, so nobody is offered a "with membership" total that costs more.
   // The processing targets ride along so the selector can state the honest build-time difference (working days, never a rupee value).
-  return { show: savingsPaise > 0, state: uid ? "eligible" : "login_required", feePaise: settings.feePaise, durationDays: settings.durationDays, savingsPaise, withoutPaise, withPaise, netPaise: withoutPaise - withPaise, standardDays: dcfg.standardDays, memberDays: dcfg.memberDays };
+  return { show: savingsPaise > 0 && netPaise > 0, state: uid ? "eligible" : "login_required", feePaise: settings.feePaise, durationDays: settings.durationDays, savingsPaise, withoutPaise, withPaise, netPaise,
+    welcomeCreditPaise, welcomeCreditOfferPaise: firstTime && settings.welcomeCreditPaise >= 100 ? Math.min(Math.floor(settings.welcomeCreditPaise / 100) * 100, settings.feePaise) : 0, welcomeCreditMinPaise: settings.welcomeCreditMinPaise,
+    standardDays: dcfg.standardDays, memberDays: dcfg.memberDays };
 }
 
 async function pointsIntentStatements(env, txnId, u, total) {
@@ -852,6 +869,9 @@ async function pointsIntentStatements(env, txnId, u, total) {
   if (u && total.pointsRedeemed > 0) out.push(...POINTS.reserve(env.DB, u.user_id, txnId, total.pointsRedeemed));
   return out;
 }
+
+// What the customer actually pays for membership on this order: the fee less any welcome credit. This is what is recorded as the fee.
+const feePaidPaise = (total) => Math.max(0, (total.membershipFeePaise || 0) - (total.welcomeCreditPaise || 0));
 
 async function recordIntent(env, request, txnId, gateway, body, total, partner) {
   if (!env.DB || !txnId) return;
@@ -878,7 +898,7 @@ async function recordIntent(env, request, txnId, gateway, body, total, partner) 
       ...(partner ? [env.DB.prepare("UPDATE checkout_intents SET partner_id=?, credit_paise=? WHERE txn_id=?").bind(partner.id, credit, txnId)] : []),
       ...(await pointsIntentStatements(env, txnId, u, total)),
       ...(await hasCheckoutMembershipSchema(env) ? [env.DB.prepare("UPDATE checkout_intents SET membership_fee_paise=?, membership_days=?, rules_json=? WHERE txn_id=?")
-        .bind(total.membershipFeePaise || 0, total.membershipDays || 0, JSON.stringify({ v: 1, fee_paise: total.membershipFeePaise || 0, duration_days: total.membershipDays || 0, member_pricing: !!total.member, loyalty_tier: total.loyaltyTier || null,
+        .bind(feePaidPaise(total), total.membershipDays || 0, JSON.stringify({ v: 1, fee_paise: feePaidPaise(total), list_fee_paise: total.membershipFeePaise || 0, welcome_credit_paise: total.welcomeCreditPaise || 0, duration_days: total.membershipDays || 0, member_pricing: !!total.member, loyalty_tier: total.loyaltyTier || null,
           points_rate_x100: Number.isInteger(total.pointsRateX100) ? total.pointsRateX100 : null, points_redeemed: total.pointsRedeemed || 0, campaign: total.campaign ? total.campaign.id : null,
           processing_days: Number.isInteger(total.processingTargetDays) ? total.processingTargetDays : null, priority_build: total.priorityBuild ? 1 : 0 }), txnId)] : []),
       ...(await hasProcessingSchema(env) ? [env.DB.prepare("UPDATE checkout_intents SET processing_target_days=?, priority_build=? WHERE txn_id=?")
@@ -916,10 +936,12 @@ function membershipOrderStatements(env, oid, intent, txnId, ref) {
   if (intent.membership_fee_paise === undefined) return [];
   const out = [env.DB.prepare("UPDATE orders SET membership_fee_paise=?, rules_json=? WHERE id=?").bind(intent.membership_fee_paise || 0, intent.rules_json || null, oid)];
   if (intent.membership_fee_paise > 0 && intent.user_id) {
-    out.push(env.DB.prepare(`INSERT OR IGNORE INTO memberships (id,user_id,status,purchased_at,expires_at,welcome_credit_paise,price_paid,payment_id,razorpay_order_id)
-      SELECT ?1, o.user_id, 'active', s.t, s.t + ?2 * 86400, 0, ?3, ?4, ?5
+    let credit = 0;
+    try { credit = Math.max(0, parseInt(JSON.parse(intent.rules_json || "{}").welcome_credit_paise, 10) || 0); } catch { credit = 0; }
+    out.push(env.DB.prepare(`INSERT OR IGNORE INTO memberships (id,user_id,status,purchased_at,expires_at,welcome_credit_paise,welcome_credit_used,welcome_credit_order_id,price_paid,payment_id,razorpay_order_id)
+      SELECT ?1, o.user_id, 'active', s.t, s.t + ?2 * 86400, ?8, ?9, ?10, ?3, ?4, ?5
       FROM orders o, (SELECT max(o2.created_at, coalesce((SELECT max(expires_at) FROM memberships WHERE user_id=?6 AND status='active' AND expires_at>unixepoch()), 0)) t FROM orders o2 WHERE o2.id=?7) s WHERE o.id=?7`)
-      .bind(crypto.randomUUID(), intent.membership_days || 365, intent.membership_fee_paise, String(ref || txnId).slice(0, 128), txnId, intent.user_id, oid));
+      .bind(crypto.randomUUID(), intent.membership_days || 365, intent.membership_fee_paise, String(ref || txnId).slice(0, 128), txnId, intent.user_id, oid, credit, credit > 0 ? 1 : 0, credit > 0 ? oid : null));
   }
   return out;
 }

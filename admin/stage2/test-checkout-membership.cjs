@@ -45,12 +45,19 @@ const hmac = async (secret, msg) => Array.from(new Uint8Array(await crypto.subtl
   assert.equal(t.one("SELECT count(*) c FROM checkout_intents").c, 0); ok("a guest cannot add membership: refused before any payment is created");
 
   r = await t.quote(u); o = r.d.membershipOffer;
-  assert.equal(o.state, "eligible"); assert.equal(o.show, true); assert.equal(o.withPaise - o.feePaise, o.withoutPaise - o.savingsPaise); assert.equal(o.netPaise, o.savingsPaise - o.feePaise);
+  assert.equal(o.state, "eligible"); assert.equal(o.welcomeCreditPaise, 0); assert.equal(o.withPaise - o.feePaise, o.withoutPaise - o.savingsPaise); assert.equal(o.netPaise, o.savingsPaise - o.feePaise);
   assert.ok(o.netPaise < 0 && o.savingsPaise > 0); ok("honest comparison: savings today are smaller than the fee, so the net difference is negative and says so");
+  assert.equal(o.show, false); ok("membership that would make today's total higher is not offered as a choice (show:false; checkout shows a quiet line instead)");
   const without = r.d.you.amount; assert.equal(o.withoutPaise, without * 100); assert.equal(r.d.membershipOffer.added, false); ok("the 'without membership' total is exactly what checkout charges today");
 
   // big cart: savings exceed the fee → net saving is positive
-  const big = await t.quote(u, { items: [{ id: "black-nfc-card", qty: 400 }] }); assert.ok(big.d.membershipOffer.netPaise > 0); ok("when savings exceed the fee the net saving is positive");
+  const big = await t.quote(u, { items: [{ id: "black-nfc-card", qty: 400 }] }); assert.ok(big.d.membershipOffer.netPaise > 0); assert.equal(big.d.membershipOffer.show, true); ok("when savings exceed the fee the net saving is positive and the choice is shown");
+  // 60 cards: member prices save less than the fee, but the ₹500 welcome credit (order ≥ ₹4,999 before GST) makes joining cheaper today
+  const mid = await t.quote(u, { items: [{ id: "black-nfc-card", qty: 60 }] }), mo = mid.d.membershipOffer;
+  assert.equal(mo.welcomeCreditPaise, 50000); assert.ok(mo.savingsPaise < mo.feePaise); assert.equal(mo.netPaise, mo.savingsPaise - mo.feePaise + 50000); assert.ok(mo.netPaise > 0); assert.equal(mo.show, true);
+  ok("the welcome credit counts in the comparison: a cart it tips into saving money is offered membership");
+  const lowq = await t.quote(u, { items: [{ id: "black-nfc-card", qty: 50 }] }); assert.equal(lowq.d.membershipOffer.welcomeCreditPaise, 0); assert.equal(lowq.d.membershipOffer.welcomeCreditMinPaise, 499900); assert.equal(lowq.d.membershipOffer.welcomeCreditOfferPaise, 50000);
+  ok("below ₹4,999 of products (after member prices, before GST) there is no welcome credit; the offer still says what would earn it");
 
   // no eligible product → no pitch, numbers still honest
   t.sqlite.exec("UPDATE products SET member_discount_pct=0 WHERE id='black-nfc-card'"); r = await t.quote(u);
@@ -58,7 +65,7 @@ const hmac = async (secret, msg) => Array.from(new Uint8Array(await crypto.subtl
 
   // add: quote with membership
   r = await t.quote(u, { membership: "add" }); assert.equal(r.status, 200); const you = r.d.you;
-  assert.equal(you.membershipFeePaise, 99900); assert.equal(r.d.membershipOffer.added, true); assert.equal(you.amount * 100, r.d.membershipOffer.withPaise); assert.ok(you.memberDiscountPaise > 0); ok("membership added: total = member-priced merchandise + the configured fee, same number the comparison promised");
+  assert.equal(you.membershipFeePaise, 99900); assert.equal(you.welcomeCreditPaise, 0); assert.equal(r.d.membershipOffer.added, true); assert.equal(you.amount * 100, r.d.membershipOffer.withPaise); assert.ok(you.memberDiscountPaise > 0); ok("membership added: total = member-priced merchandise + the configured fee, same number the comparison promised");
   r = await t.quote(u, { membership: "add", redeemPoints: 50 }); assert.equal(r.status, 409); ok("points cannot be spent on an order that buys membership");
 
   // pay
@@ -110,6 +117,19 @@ const hmac = async (secret, msg) => Array.from(new Uint8Array(await crypto.subtl
   // expired member can buy again; active term is respected
   const u5 = t.user(); t.sqlite.prepare("INSERT INTO memberships (id,user_id,status,purchased_at,expires_at,welcome_credit_paise,price_paid,payment_id) VALUES (?,?,'active',?,?,0,99900,'x')").run(crypto.randomUUID(), u5.id, NOW - 400 * DAY, NOW - 35 * DAY);
   assert.equal((await t.quote(u5)).d.membershipOffer.state, "eligible"); ok("an expired member is offered membership again");
+  const renew = await t.quote(u5, { items: [{ id: "black-nfc-card", qty: 100 }], membership: "add" }); assert.equal(renew.d.you.welcomeCreditPaise, 0); assert.equal((await t.quote(u5, { items: [{ id: "black-nfc-card", qty: 100 }] })).d.membershipOffer.welcomeCreditPaise, 0);
+  ok("the welcome credit is for a first membership only: someone who held one before pays the full fee");
+
+  // first-time member, 100 cards (₹9,000 of products at member prices): ₹500 comes off the fee, and the order and membership record what was paid
+  const uw = t.user(), bigItems = [{ id: "black-nfc-card", qty: 100 }];
+  const qw = await t.quote(uw, { items: bigItems, membership: "add" }), yw = qw.d.you, base = await t.quote(uw, { items: bigItems });
+  assert.equal(yw.welcomeCreditPaise, 50000); assert.equal(yw.membershipFeePaise, 99900); assert.equal(yw.amount * 100, base.d.membershipOffer.withPaise);
+  assert.equal(yw.amount * 100 - yw.gst * 100 - yw.shippingPaise, Math.round(yw.qualifyingPaise / 100) * 100 + 49900); ok("welcome credit comes off the fee only: products and GST are priced as for any member, the fee charged is ₹499");
+  assert.ok(yw.amount < base.d.you.amount); ok("with the credit, joining on this order costs less than not joining");
+  const aw = await pay(uw, { items: bigItems, membership: "add" }); assert.equal(aw.rz.amount, yw.amount * 100); await aw.verify();
+  const ow = t.one("SELECT * FROM orders WHERE txn_id=?", aw.rz.id), mw = t.one("SELECT * FROM memberships WHERE user_id=?", uw.id), rw = JSON.parse(ow.rules_json);
+  assert.equal(ow.membership_fee_paise, 49900); assert.equal(mw.price_paid, 49900); assert.equal(mw.welcome_credit_paise, 50000); assert.equal(mw.welcome_credit_used, 1); assert.equal(mw.welcome_credit_order_id, ow.id);
+  assert.equal(rw.fee_paise, 49900); assert.equal(rw.list_fee_paise, 99900); assert.equal(rw.welcome_credit_paise, 50000); ok("the order records the fee actually paid, and the membership records the credit as used on that order");
 
   // rewards live: the order that buys membership also earns points (membership exists by the time points are reconciled)
   t.setCfg("pts_live", "1"); t.setCfg("pts_earn_on", "paid"); const u6 = t.user(), a6 = await pay(u6, { membership: "add" }); await a6.verify();

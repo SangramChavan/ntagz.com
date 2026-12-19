@@ -66,7 +66,22 @@ function settingsFrom(cfg = {}) {
     loyaltyLive: cfg.loyalty_live === "1",
     loyaltyCombine: cfg.loyalty_combine === "stack" ? "stack" : "best_of",
     checkoutOffer: cfg.checkout_offer === "1", // offer membership inside checkout (needs migration 0016)
+    // Welcome credit: taken off the membership fee on the order where a first-time member joins, when that order's product value
+    // (after discounts, without GST or shipping) reaches the minimum. Missing settings mean no credit.
+    welcomeCreditPaise: Math.max(0, parseInt(cfg.welcome_credit_paise, 10) || 0),
+    welcomeCreditMinPaise: Math.max(0, parseInt(cfg.welcome_credit_min_order_paise, 10) || 0),
+    welcomeCreditCombinable: cfg.welcome_credit_combinable === "1", // "0": not on an order that already has a cart-milestone reward
   };
+}
+
+// Welcome credit (paise) for an order that buys membership. total: priceCart's result for the member-priced cart. firstTime: the
+// customer has never held a membership. Whole rupees only, and never more than the fee it is taken from.
+function welcomeCreditFor(settings, total, firstTime) {
+  const s = settings || settingsFrom({});
+  if (!firstTime || !total || s.welcomeCreditPaise < 100) return 0;
+  if ((total.qualifyingPaise || 0) < s.welcomeCreditMinPaise) return 0;
+  if (!s.welcomeCreditCombinable && total.campaign) return 0;
+  return Math.min(Math.floor(s.welcomeCreditPaise / 100) * 100, s.feePaise);
 }
 
 // Effective member % for one unit after guardrails. listPrice in rupees (as charged, GST-inclusive for all-inclusive items).
@@ -266,4 +281,4 @@ function partnerPriceReport(product, row, band) {
 }
 const tierLabel = (pct) => (pct === 0 ? "regular quantities" : `${BULK_TIERS.find((t) => t.pct === pct).min}+ pcs`);
 
-module.exports = { PRODUCTS, GROUP_MOQ, GST_PCT, BULK_TIERS, SHIPPING, MAX_MEMBER_PCT, bulkPctFor, settingsFrom, memberPctFor, moqFor, priceCart, memberPriceReport, partnerUnit, partnerPriceReport };
+module.exports = { PRODUCTS, GROUP_MOQ, GST_PCT, BULK_TIERS, SHIPPING, MAX_MEMBER_PCT, bulkPctFor, settingsFrom, welcomeCreditFor, memberPctFor, moqFor, priceCart, memberPriceReport, partnerUnit, partnerPriceReport };
