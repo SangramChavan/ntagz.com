@@ -18,7 +18,7 @@ async function whLoad() {
   try {
     if (WH.tab === "prices") { WH.cfg = await whCall("/api/v1/admin/wholesale/config"); if (!WH.type || !WH.cfg.types.some((t) => t.key === WH.type)) WH.type = (WH.cfg.types.find((t) => t.canOrder) || WH.cfg.types[0] || {}).key || ""; }
     else WH.partners = await whCall("/api/v1/admin/wholesale/partners");
-  } catch (e) { whRoot().replaceChildren(whTabs(), loadError("Could not load: " + e.message, whLoad)); return; }
+  } catch (e) { whRoot().replaceChildren(el("h1", { class: "pv-title" }, "Wholesale"), whTabs(), loadError("Could not load: " + e.message, whLoad)); return; }
   whRender();
 }
 function whTabs() {

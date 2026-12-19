@@ -42,7 +42,7 @@ async function loadAll() {
   try {
     const [d, a] = await Promise.all([call("/api/points"), call("/api/points/analytics?range=30d").catch(() => null)]);
     M.data = d; M.ovAn = a; resetDrafts(); render();
-  } catch (e) { root().replaceChildren(stateMsg("Could not load Membership & Rewards: " + e.message, loadAll)); }
+  } catch (e) { root().replaceChildren(el("h1", { class: "pv-title" }, "Membership"), stateMsg("Could not load Membership & Rewards: " + e.message, loadAll)); }
 }
 function resetDrafts() {
   const s = M.data.settings;

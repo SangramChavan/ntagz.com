@@ -35,7 +35,7 @@ async function cmLoad() {
     if (CM.tab === "queue") { const p = new URLSearchParams(); if (CM.status) p.set("status", CM.status); if (CM.q) p.set("q", CM.q); CM.data = await cmCall("/api/v1/admin/commissions?" + p); }
     else if (CM.tab === "payouts") CM.data = { payables: await cmCall("/api/v1/admin/payables"), settlements: await cmCall("/api/v1/admin/settlements") };
     else CM.data = { rules: await cmCall("/api/v1/admin/commission-rules"), payables: await cmCall("/api/v1/admin/payables").catch(() => null) };
-  } catch (e) { cmRoot().replaceChildren(cmTabs(), loadError("Could not load: " + e.message, cmLoad)); return; }
+  } catch (e) { cmRoot().replaceChildren(el("h1", { class: "pv-title" }, "Commissions"), cmTabs(), loadError("Could not load: " + e.message, cmLoad)); return; }
   cmRender();
 }
 function cmTabs() {
