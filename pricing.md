@@ -9,10 +9,10 @@ For a customer request such as "I need 10 NFC coins", do not compute from this f
 - Black NFC 215 Card [id: black-nfc-card]: ₹44.5 per card + 18% GST, minimum order 10 — https://ntagz.com/product/black-nfc-card/
 - PVC NFC Business Card NTAG216 [id: white-nfc-card]: ₹45.94 per card + 18% GST, minimum order 10 — https://ntagz.com/product/white-nfc-card/
 - White Inkjet NTAG215 Card [id: white-inkjet-nfc-card]: ₹50.11 per card + 18% GST, minimum order 10 — https://ntagz.com/product/white-inkjet-nfc-card/
-- Google Review NFC Card [id: google-review-nfc-card]: ₹95 per card + 18% GST, minimum order 5 — https://ntagz.com/product/google-review-nfc-card/
-- Google Review NFC Stand — 5×5 cm (NFC only) [id: google-review-nfc-stand-5x5]: ₹99 per pc (all-inclusive: GST and shipping included), minimum order 5 — https://ntagz.com/product/google-review-nfc-stand/
-- Google Review NFC Stand — 9×9 cm (NFC only) [id: google-review-nfc-stand-10x10]: ₹149 per pc (all-inclusive: GST and shipping included), minimum order 5 — https://ntagz.com/product/google-review-nfc-stand/
-- Google Review NFC + QR Stand — 12×12 cm [id: google-review-nfc-stand-12x12]: ₹199 per pc (all-inclusive: GST and shipping included), minimum order 5 — https://ntagz.com/product/google-review-nfc-stand/
+- Google Review NFC Card [id: google-review-nfc-card]: ₹95 per card + 18% GST, minimum order 10 — https://ntagz.com/product/google-review-nfc-card/
+- Google Review NFC Stand — 5×5 cm (NFC only) [id: google-review-nfc-stand-5x5]: ₹99 per pc (all-inclusive: GST and shipping included), minimum order 10 — https://ntagz.com/product/google-review-nfc-stand/
+- Google Review NFC Stand — 9×9 cm (NFC only) [id: google-review-nfc-stand-10x10]: ₹149 per pc (all-inclusive: GST and shipping included), minimum order 10 — https://ntagz.com/product/google-review-nfc-stand/
+- Google Review NFC + QR Stand — 12×12 cm [id: google-review-nfc-stand-12x12]: ₹199 per pc (all-inclusive: GST and shipping included), minimum order 10 — https://ntagz.com/product/google-review-nfc-stand/
 - Custom Google Review NFC + QR Stand — 10×10 cm [id: google-review-nfc-qr-stand-custom-10x10]: ₹2000 per pc (all-inclusive: GST and shipping included), minimum order 1 — https://ntagz.com/product/google-review-nfc-stand/
 - NFC Card with Custom Printing [id: nfc-card-custom-printing]: ₹108 per card + 18% GST, minimum order 10
 - Anti-Metal NFC Tag [id: anti-metal-tag]: ₹37.15 per pc + 18% GST, minimum order 10 — https://ntagz.com/product/anti-metal-tag/

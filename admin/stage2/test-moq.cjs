@@ -17,16 +17,18 @@ assert.notEqual(PRICING.priceCart(cart(2), { products, live: row(2) }), null);
 assert.equal(PRICING.priceCart(cart(1), { products, live: row(2) }), null); ok("live moq 2: qty 2 accepted, qty 1 rejected");
 assert.equal(PRICING.priceCart(cart(2), { products, live: row(null) }), null); ok("live moq NULL: static default still enforced");
 
-// Google Review (GR*) group: each line MOQ 5, but the GR lines together must total 10.
+// Google Review (GR*) products: each line needs 10 of its own, like every other product (Dec 2026; was 5 each, 10 combined).
 {
   const P = PRICING.PRODUCTS, a = "google-review-nfc-stand-5x5", b = "google-review-nfc-stand-12x12", c = "google-review-nfc-card", other = "black-nfc-card";
   const q = (items) => PRICING.priceCart(items, { products: P, live: null });
-  assert.equal(q([{ id: a, qty: 5 }]), null); ok("GR: 5 alone is below the group total of 10");
-  assert.equal(q([{ id: a, qty: 4 }, { id: b, qty: 6 }]), null); ok("GR: a line under 5 is rejected even if the total is 10");
-  assert.notEqual(q([{ id: a, qty: 5 }, { id: b, qty: 5 }]), null); ok("GR: 5 + 5 across two SKUs accepted");
-  assert.notEqual(q([{ id: a, qty: 5 }, { id: c, qty: 6 }]), null); ok("GR: 5 + 6 (stand + card) accepted");
+  for (const id of [a, b, c, "google-review-nfc-stand-10x10"]) assert.equal(PRICING.moqFor(P[id], null), 10);
+  ok("GR card and stands: MOQ 10 each");
+  assert.equal(q([{ id: a, qty: 5 }, { id: b, qty: 5 }]), null); ok("GR: 5 + 5 across two SKUs is now rejected");
+  assert.equal(q([{ id: a, qty: 9 }]), null); ok("GR: 9 of one SKU rejected");
   assert.notEqual(q([{ id: a, qty: 10 }]), null); ok("GR: 10 of one SKU accepted");
-  assert.equal(q([{ id: a, qty: 5 }, { id: other, qty: 10 }]), null); ok("GR: other products do not count toward the group total");
+  assert.notEqual(q([{ id: a, qty: 10 }, { id: c, qty: 10 }]), null); ok("GR: 10 + 10 across two SKUs accepted");
   assert.equal(q([{ id: other, qty: 9 }]), null); ok("non-GR products keep MOQ 10");
+  assert.notEqual(q([{ id: other, qty: 10 }]), null); ok("non-GR products: 10 accepted");
   assert.notEqual(q([{ id: "google-review-nfc-qr-stand-custom-10x10", qty: 1 }]), null); ok("custom GRC stand stays exempt (MOQ 1)");
+  assert.equal(Object.values(P).some((x) => x.moqGroup), false); ok("no product uses a group minimum");
 }

@@ -19,10 +19,10 @@ const PRODUCTS = {
   "black-nfc-card":               { price: 44.5 },
   "white-nfc-card":               { price: 45.94 },
   "white-inkjet-nfc-card":        { price: 50.11 },
-  "google-review-nfc-card":       { price: 95, moq: 5, moqGroup: "GR" },
-  "google-review-nfc-stand-5x5":  { price: 99, allInclusive: true, moq: 5, moqGroup: "GR" },
-  "google-review-nfc-stand-10x10":{ price: 149, allInclusive: true, moq: 5, moqGroup: "GR" },
-  "google-review-nfc-stand-12x12":{ price: 199, allInclusive: true, moq: 5, moqGroup: "GR" },
+  "google-review-nfc-card":       { price: 95 },
+  "google-review-nfc-stand-5x5":  { price: 99, allInclusive: true },
+  "google-review-nfc-stand-10x10":{ price: 149, allInclusive: true },
+  "google-review-nfc-stand-12x12":{ price: 199, allInclusive: true },
   "google-review-nfc-qr-stand-custom-10x10": { price: 2000, allInclusive: true, moq: 1 }, // custom-made, sold singly (the default minimum is 10)
   "nfc-card-custom-printing":     { price: 108 },
   "anti-metal-tag":               { price: 37.15 },
@@ -40,7 +40,8 @@ const PRODUCTS = {
   "rfid-card-custom-printing":    { price: 75 },
 };
 
-// Group minimums: items sharing a moqGroup (the Google Review SKUs, GR*) must also reach this combined quantity. Keep in step with js/catalog.js.
+// Group minimums: items sharing a moqGroup must also reach this combined quantity. No product uses a group today (every product
+// has its own minimum of 10); kept for future bundles. Keep in step with js/catalog.js.
 const GROUP_MOQ = { GR: 10 };
 const GST_PCT = 18;
 const BULK_TIERS = [ // pieces threshold -> %

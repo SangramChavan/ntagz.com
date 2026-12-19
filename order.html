@@ -92,7 +92,7 @@
 
           <div class="form-group" id="selectedSection" style="display:none;">
             <div class="section-label">Set Quantities</div>
-            <p class="section-note">Minimum order quantity is <b>10 pcs</b> per product (Google Review products: <b>5 pcs</b> per item, <b>10 pcs</b> in total). Quantities step in
+            <p class="section-note">Minimum order quantity is <b>10 pcs</b> per product. Quantities step in
               tens — type any figure to override.</p>
             <div class="selected-items" id="selectedItems"></div>
             <p class="details-pointer">Next: add your delivery details and pay in the order summary<span class="dp-wide"> on the right</span>.</p>
@@ -430,12 +430,12 @@
   <!-- Bump ?v= to today's date whenever js/catalog.js changes — it's cached
        4h at the edge with no other cache-busting, so a stale query string
        means returning visitors see old prices/products until it expires. -->
-<script src="js/catalog.js?v=20261214" defer></script>
+<script src="js/catalog.js?v=20261219" defer></script>
 <script src="js/catalog-live.js?v=20261010" defer></script>
   <script src="js/cart.js" defer></script>
   <script src="js/cart-ui.js" defer></script>
 <script defer src="js/member-pricing.js?v=20261012"></script>
-  <script src="js/order.js?v=20261214" defer></script>
+  <script src="js/order.js?v=20261219" defer></script>
   <script defer="" src="js/component-loader.js"></script>
   <script>
     // Same origin (ntagz.com/api/* is routed to the payments Worker) so the customer's sign-in cookie reaches checkout:
