@@ -474,11 +474,23 @@
     if (!box) return;
     var added = !!(mq && mq.membershipFeePaise > 0);
     if (!MQ.member || !o || (o.state !== 'eligible' && o.state !== 'login_required')) { box.hidden = true; return; }
+    var mk = function (tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+    var term = o.durationDays === 365 ? 'year' : o.durationDays + ' days';
+    /* Only offer the with/without choice when joining makes today's total lower (the server's show flag). Otherwise one quiet line,
+       so nobody is offered a "with membership" total that costs more. A customer who already added it still sees the choice, to remove it. */
+    if (!o.show && !added) {
+      if (!(o.savingsPaise > 0)) { box.hidden = true; return; }
+      box.hidden = false;
+      while (box.firstChild) box.removeChild(box.firstChild);
+      var q = mk('p', 'qgt-mem-terms qgt-mem-quiet', 'Ntagz Rewards members pay less on eligible products (' + fmt(o.feePaise / 100) + ' / ' + term + '). On this order that saves ' + fmt(o.savingsPaise / 100) + ', less than the fee, so it isn’t added.'
+        + (o.welcomeCreditOfferPaise > 0 && o.welcomeCreditMinPaise > 0 ? ' Join with an order of ' + fmt(o.welcomeCreditMinPaise / 100) + ' or more before GST and ' + fmt(o.welcomeCreditOfferPaise / 100) + ' comes off the fee.' : '') + ' ');
+      var more = mk('a', '', 'How membership works'); more.href = '/membership/'; q.appendChild(more);
+      box.appendChild(q);
+      return;
+    }
     box.hidden = false;
     if (!MQ.shownLogged) { MQ.shownLogged = true; track('membership_offer_shown'); }
     while (box.firstChild) box.removeChild(box.firstChild);
-    var mk = function (tag, cls, txt) { var e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
-    var term = o.durationDays === 365 ? 'year' : o.durationDays + ' days';
     var head = mk('div', 'qgt-mem-head'); head.appendChild(mk('strong', '', 'Ntagz Rewards Membership')); head.appendChild(mk('span', '', fmt(o.feePaise / 100) + ' / ' + term));
     box.appendChild(head);
     var login = o.state === 'login_required', canAdd = o.state === 'eligible' && onlinePay();
@@ -504,6 +516,7 @@
     var net = o.netPaise;
     box.appendChild(mk('p', 'qgt-mem-net' + (net > 0 ? ' good' : ''), net > 0 ? 'You save ' + fmt(net / 100) + ' today with membership.' : net < 0
       ? 'Membership adds ' + fmt(-net / 100) + ' to this order; it pays back if you keep buying eligible products.' : 'No difference in today’s total.'));
+    if (o.welcomeCreditPaise > 0) box.appendChild(mk('p', 'qgt-mem-terms', 'Includes your ' + fmt(o.welcomeCreditPaise / 100) + ' welcome credit, taken off the ' + fmt(o.feePaise / 100) + ' fee.'));
     box.appendChild(mk('p', 'qgt-mem-terms', login ? 'Sign in to add membership.' : !canAdd ? 'Picking "With membership" switches to Razorpay, where the fee is charged; member prices then apply for ' + (o.durationDays === 365 ? '1 year' : o.durationDays + ' days') + ' after payment is confirmed.' : 'Member prices on eligible products for ' + (o.durationDays === 365 ? '1 year' : o.durationDays + ' days') + ' after payment is confirmed. Optional.'));
   }
   /* Build-time promise, from the server's working-day calendar. Every order is made to order; a member's is priority. No rupee value. */
@@ -675,6 +688,16 @@
     }
     fRow.style.display = mq && mq.membershipFeePaise > 0 ? 'flex' : 'none';
     if (mq && mq.membershipFeePaise > 0) $('outMembershipFee').textContent = '+ ' + fmt(mq.membershipFeePaise / 100);
+    /* Welcome credit: comes off the membership fee on a first-time member's joining order (server-decided, already in the total). */
+    var wRow = $('welcomeCreditRow');
+    if (!wRow) {
+      wRow = document.createElement('div'); wRow.id = 'welcomeCreditRow'; wRow.className = 'qt-line discount';
+      wRow.innerHTML = '<span class="qt-label">Welcome credit</span><span class="qt-val" id="outWelcomeCredit"></span>';
+      fRow.parentNode.insertBefore(wRow, fRow.nextSibling);
+    }
+    var wc = mq && mq.membershipFeePaise > 0 ? (mq.welcomeCreditPaise || 0) : 0;
+    wRow.style.display = wc > 0 ? 'flex' : 'none';
+    if (wc > 0) $('outWelcomeCredit').textContent = '− ' + fmt(wc / 100);
     renderPoints(mq);
     renderGrandMem(mq);
     renderBuild();
