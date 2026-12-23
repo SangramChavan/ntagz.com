@@ -1,7 +1,10 @@
 // Orders screen: chips, search, list, side panel with timeline, status actions, shipment form, AWB corrections, payment recording.
 // Shares $, el, api, inr, when with app.js. All text is inserted with textContent.
 const O = { page: 1, pages: 1, view: "", sort: "created_at", dir: "desc", loaded: false };
-const VIEW_CHIPS = [["", "All"], ["new", "New"], ["paid", "Paid"], ["payment_pending", "Payment pending"], ["processing", "Processing"], ["packed", "Packed"], ["shipped", "Shipped"], ["out_for_delivery", "Out for delivery"], ["delivered", "Delivered"], ["preorders", "Pre-orders"], ["awaiting_stock", "Awaiting stock"], ["cancelled", "Cancelled"]];
+// The tabs follow an order's life; rarer views sit in the "More views" list. Names match VIEWS in admin/src/index.js.
+const VIEW_TABS = [["", "All"], ["to_confirm", "To confirm"], ["to_pack", "To pack"], ["to_ship", "To ship"], ["in_transit", "On the way"], ["delivered", "Delivered"], ["payment_pending", "Unpaid"], ["attention", "Problems"]];
+const VIEW_MORE = [["paid", "Paid"], ["preorders", "All pre-orders"], ["preorder_wait", "Pre-orders waiting"], ["awaiting_stock", "Awaiting stock"], ["processing", "Processing"], ["out_for_delivery", "Out for delivery"], ["on_hold", "On hold"], ["cancelled", "Cancelled"], ["returned", "Returned"]];
+const OFILTERS = ["q", "payment_method", "market", "country", "quote_status", "dispatch", "from", "to"];
 const STATUS_TXT = { placed: "Order placed", confirmed: "Confirmed", processing: "Processing", packed: "Packed", shipped: "Shipped", out_for_delivery: "Out for delivery", delivered: "Delivered", on_hold: "On hold", cancelled: "Cancelled", delivery_failed: "Delivery failed", returned: "Returned", preorder_confirmed: "Pre-order confirmed", awaiting_stock: "Awaiting stock", ready_to_pack: "Ready to pack" };
 const COURIERS = ["Delhivery", "Blue Dart", "DTDC", "India Post", "Ekart Logistics", "Trackon", "Xpressbees", "Shiprocket", "Ecom Express"];
 const todayIST = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Kolkata" });
@@ -40,26 +43,49 @@ const buildSection = (o) => (o.processing_target_days == null ? [] : [el("h3", {
 function oparams() {
   const p = new URLSearchParams();
   if (O.view) p.set("view", O.view);
-  for (const id of ["q", "payment_method", "market", "country", "quote_status", "dispatch", "from", "to"]) if ($(id).value) p.set(id, $(id).value);
+  for (const id of OFILTERS) if ($(id).value) p.set(id, $(id).value);
   p.set("page", O.page); p.set("sort", O.sort); p.set("dir", O.dir);
   return p;
 }
-function persistO() { try { sessionStorage.setItem(OKEY, JSON.stringify({ view: O.view, q: $("q").value, payment_method: $("payment_method").value, market: $("market").value, country: $("country").value, quote_status: $("quote_status").value, dispatch: $("dispatch").value, from: $("from").value, to: $("to").value })); } catch { /* ignore */ } }
-function restoreO() { try { const f = JSON.parse(sessionStorage.getItem(OKEY) || "{}"); O.view = f.view || ""; for (const id of ["q", "payment_method", "market", "country", "quote_status", "dispatch", "from", "to"]) if (f[id]) $(id).value = f[id]; } catch { /* ignore */ } }
+function persistO() { try { sessionStorage.setItem(OKEY, JSON.stringify({ view: O.view, ...Object.fromEntries(OFILTERS.map((id) => [id, $(id).value])) })); } catch { /* ignore */ } }
+function restoreO() { try { const f = JSON.parse(sessionStorage.getItem(OKEY) || "{}"); O.view = f.view || ""; for (const id of OFILTERS) if (f[id]) $(id).value = f[id]; } catch { /* ignore */ } }
 
+function setView(v) { O.view = v; O.page = 1; persistO(); drawChips(); load(true); }
 function drawChips() {
-  $("ochips").replaceChildren(...VIEW_CHIPS.map(([v, l]) => el("button", { class: "chip", type: "button", "aria-pressed": String(O.view === v), onclick: () => { O.view = v; O.page = 1; persistO(); drawChips(); load(); } }, l)));
+  if (![...VIEW_TABS, ...VIEW_MORE].some(([v]) => v === O.view)) O.view = ""; // a view saved by an older version
+  const more = el("select", { class: VIEW_MORE.some(([v]) => v === O.view) ? "on" : "", "aria-label": "More order views", onchange: (e) => setView(e.target.value) }, el("option", { value: "" }, "More views"), VIEW_MORE.map(([v, l]) => el("option", { value: v }, l)));
+  more.value = VIEW_MORE.some(([v]) => v === O.view) ? O.view : "";
+  const at = [...$("ochips").children].indexOf(document.activeElement); // redrawing must not drop keyboard focus
+  $("ochips").replaceChildren(...VIEW_TABS.map(([v, l]) => { const n = O.counts && O.counts[v || "all"]; return el("button", { class: "chip", type: "button", "aria-pressed": String(O.view === v), onclick: () => setView(v) }, l, n ? el("span", { class: "n" }, String(n)) : ""); }), more);
+  if (at >= 0) $("ochips").children[at].focus();
+}
+// The numbers on the tabs are a convenience: if they fail to load the tabs simply show none.
+async function loadCounts() { try { O.counts = (await api("/api/home")).counts; } catch { O.counts = null; } drawChips(); }
+
+// Entry from the menu, Home, a customer profile or the new-order email: "#/orders?view=to_pack", "#/orders?q=1a2b3c4d".
+async function openOrdersView(sp) {
+  const linked = ["view", ...OFILTERS].some((k) => sp.has(k));
+  if (linked) {
+    O.view = sp.get("view") || ""; O.page = 1; for (const id of OFILTERS) $(id).value = (sp.get(id) || "").slice(0, 80);
+    persistO(); history.replaceState(null, "", "#/orders"); $("filters").dispatchEvent(new Event("change"));
+  }
+  drawChips();
+  const orders = await load();
+  if (sp.get("q") && orders && orders.length === 1 && !document.querySelector("dialog[open]")) openOrder(orders[0].id);
 }
 
-async function load() {
-  $("list").replaceChildren(el("p", { class: "sub" }, "Loading…")); $("rows").replaceChildren();
+let loadSeq = 0; // only the newest request may draw: a slow earlier tab must not overwrite the one now selected
+async function load(skipCounts) {
+  const mine = ++loadSeq;
+  if (skipCounts !== true) loadCounts();
+  $("list").replaceChildren(el("p", { class: "sub" }, "Loading…")); $("rows").replaceChildren(el("tr", {}, el("td", { colspan: "7", class: "sub" }, "Loading…")));
   try {
-    const d = await api("/api/orders?" + oparams());
+    const d = await api("/api/orders?" + oparams()); if (mine !== loadSeq) return;
     O.pages = d.pages; O.page = d.page;
     $("pageInfo").textContent = `Page ${d.page} of ${d.pages} · ${d.total} orders`;
     $("prev").disabled = d.page <= 1; $("next").disabled = d.page >= d.pages;
     $("csv").href = "/api/orders.csv?" + oparams();
-    if (!d.orders.length) { const e = el("div", { class: "empty" }, el("p", {}, O.view || $("q").value ? "No orders match this view or search." : "No orders yet."), O.view || $("q").value ? el("button", { class: "btn", type: "button", onclick: clearO }, "Clear filters") : ""); $("list").replaceChildren(e); $("rows").replaceChildren(el("tr", {}, el("td", { colspan: "9" }, e.cloneNode(true)))); return; }
+    if (!d.orders.length) { const e = el("div", { class: "empty" }, el("p", {}, O.view || $("q").value ? "No orders match this view or search." : "No orders yet."), O.view || $("q").value ? el("button", { class: "btn", type: "button", onclick: clearO }, "Clear filters") : ""); $("list").replaceChildren(e); $("rows").replaceChildren(el("tr", {}, el("td", { colspan: "7" }, e.cloneNode(true)))); $("rows").querySelector("button")?.addEventListener("click", clearO); return []; }
     $("list").replaceChildren(...d.orders.map((o) => el("button", { class: "card ocard", type: "button", onclick: () => openOrder(o.id) },
       el("div", { class: "row" }, el("span", { class: "id" }, o.name || "Guest"), el("b", {}, orderMoney(o, o.total))),
       el("div", { class: "sub" }, `${orderRef(o)} · ${when(o.created_at)}`),
@@ -69,15 +95,17 @@ async function load() {
       buildLine(o),
       o.tracking_id ? el("div", { class: "sub" }, `${o.courier || ""} · ${o.tracking_id}`) : "")));
     $("rows").replaceChildren(...d.orders.map((o) => el("tr", { tabindex: "0", onclick: () => openOrder(o.id), onkeydown: (e) => { if (e.key === "Enter") openOrder(o.id); } },
-      el("td", { class: "mono" }, orderRef(o)), el("td", {}, when(o.created_at)), el("td", {}, o.name || "Guest", el("div", { class: "sub" }, phoneLink(o))),
+      el("td", { class: "when" }, el("span", { class: "mono" }, orderRef(o)), el("div", { class: "sub" }, when(o.created_at))), el("td", {}, el("b", {}, o.name || "Guest"), el("div", { class: "sub" }, phoneLink(o))),
       el("td", { class: "oitems" }, itemsText(o)),
       el("td", {}, payPill(o), el("div", { class: "sub" }, methodTxt(o))), el("td", {}, fulPill(o), priPill(o), window.intlPills ? window.intlPills(o) : "", o.is_preorder ? el("span", { class: "pill pre" }, "Pre-order") : "", dispatchLine(o), buildLine(o)),
-      el("td", { class: "num" }, orderMoney(o, o.total)), el("td", {}, o.courier || "—"), el("td", { class: "mono" }, o.tracking_id || "—"))));
+      el("td", {}, o.tracking_id ? [o.courier || "Courier", el("div", { class: "mono" }, o.tracking_id)] : el("span", { class: "sub" }, "No AWB yet")), el("td", { class: "num" }, el("b", {}, orderMoney(o, o.total))))));
+    return d.orders;
   } catch (e) {
-    $("list").replaceChildren(loadError("Could not load orders: " + e.message, load)); $("rows").replaceChildren(el("tr", {}, el("td", { colspan: "9" }, loadError("Could not load orders: " + e.message, load))));
+    if (mine !== loadSeq) return;
+    $("list").replaceChildren(loadError("Could not load orders: " + e.message, load)); $("rows").replaceChildren(el("tr", {}, el("td", { colspan: "7" }, loadError("Could not load orders: " + e.message, load))));
   }
 }
-function clearO() { O.view = ""; for (const id of ["q", "payment_method", "market", "country", "quote_status", "dispatch", "from", "to"]) $(id).value = ""; O.page = 1; persistO(); drawChips(); load(); }
+function clearO() { O.view = ""; for (const id of OFILTERS) $(id).value = ""; O.page = 1; persistO(); drawChips(); load(); }
 
 // ── generic action dialog ────────────────────────────────────────────
 function actionDialog(title, bodyNodes, okLabel, { danger, onSubmit }) {
@@ -248,6 +276,15 @@ function printShipLabel(o) {
 function copyBtn(text) { return el("button", { class: "btn small", type: "button", onclick: async (e) => { try { await navigator.clipboard.writeText(text); e.target.textContent = "Copied"; setTimeout(() => { e.target.textContent = "Copy"; }, 1500); } catch { toast("Copy failed", true); } } }, "Copy"); }
 const row = (k, v) => [el("dt", {}, k), el("dd", {}, v)];
 
+// Where the order is in its journey. Cancelled, returned and on-hold orders have no place on it, so they show only their status.
+const STEPS = ["Placed", "Confirmed", "Packed", "Shipped", "Delivered"];
+const STEP_OF = { placed: 0, confirmed: 1, processing: 1, preorder_confirmed: 1, awaiting_stock: 1, ready_to_pack: 1, packed: 2, shipped: 3, out_for_delivery: 3, delivery_failed: 3, delivered: 4 };
+function stepBar(o) {
+  const at = STEP_OF[o.status]; if (at === undefined) return "";
+  return el("ol", { class: "steps", "aria-label": "Order progress" }, STEPS.map((l, i) => el("li", { class: i < at || at === 4 ? "done" : i === at ? "now" : "", ...(i === at ? { "aria-current": "step" } : {}) }, l)));
+}
+const fold = (title, ...kids) => el("details", { class: "fold" }, el("summary", {}, title), el("div", {}, ...kids));
+
 async function openOrder(id, preloaded) {
   let o = preloaded;
   if (!o || !o.timeline) { try { o = await api("/api/orders/" + id); } catch (e) { return toast(e.message, true); } }
@@ -266,34 +303,36 @@ async function openOrder(id, preloaded) {
     el("div", { class: "sub" }, when(t.at) + (t.actor ? ` · ${t.actor}` : "")),
     t.public_note ? el("div", { class: "tl-note" }, "To customer: " + t.public_note) : "", t.note ? el("div", { class: "sub" }, "Note: " + t.note) : ""));
   const items = o.items.length ? o.items.map((i) => el("tr", {}, el("td", {}, String(i.name || i.id || "Item")), el("td", {}, "× " + (i.qty ?? 1) + (Number.isInteger(i.unit_paise) ? " @ " + inr(i.unit_paise) : "")))) : [el("tr", {}, el("td", {}, "—"))];
+  const place = [o.address, o.city, o.state, o.pincode].filter(Boolean).join(", ");
+  const acts = [
+    el("div", { class: "next" }, primary ? actionBtn(primary, true) : o.actions.length ? "" : el("span", { class: "sub" }, `This order is ${o.status_label.toLowerCase()}. Nothing left to do.`), ...others.map((a) => actionBtn(a, false))),
+    manualPay ? el("div", { class: "o-row" }, el("button", { class: "btn small", type: "button", onclick: () => paymentDialog(o) }, ["cash", "cod"].includes(o.payment_method) ? "Mark cash as received" : "Record payment received"), ["upi", "bank", "whatsapp"].includes(o.payment_method) && o.market !== "INTL" && window.openPayLinkFor ? el("button", { class: "btn small", type: "button", onclick: () => { $("opanel").close(); window.openPayLinkFor(o.id); } }, "Send payment link") : "") : "",
+    el("div", { class: "o-row" }, ["cancelled", "returned"].includes(o.status) ? "" : el("button", { class: "btn small", type: "button", onclick: () => printShipLabel(o) }, "Print shipping label"), o.track_url ? el("button", { class: "btn small", type: "button", onclick: async () => { try { await navigator.clipboard.writeText(o.track_url); toast("Tracking link copied"); } catch { toast("Copy failed", true); } } }, "Copy customer tracking link") : ""),
+  ];
+  // Reading order: where it is, what to do next, what to pack, who gets it, how it ships. Records are folded away at the end.
   $("opanel").replaceChildren(
-    el("div", { class: "panel-head" }, el("div", {}, el("h2", { id: "optitle", class: "h0" }, "Order " + orderRef(o)), el("div", {}, payPill(o), fulPill(o), priPill(o), o.is_preorder ? el("span", { class: "pill pre" }, "Pre-order") : "")), el("button", { class: "btn small", type: "button", "aria-label": "Close", onclick: () => $("opanel").close() }, "✕")),
-    el("div", { class: "opanel-body" },
-      // Next step first, then payment, then the small tools, each on its own row so the main action stands out.
-      el("div", { class: "o-acts" },
-        el("div", { class: "next" }, primary ? actionBtn(primary, true) : el("span", { class: "sub" }, o.actions.length ? "" : `This order is ${o.status_label.toLowerCase()}.`), ...others.map((a) => actionBtn(a, false))),
-        manualPay ? el("div", { class: "o-row" }, el("button", { class: "btn", type: "button", onclick: () => paymentDialog(o) }, ["cash", "cod"].includes(o.payment_method) ? "Mark cash as received" : "Record payment received"), manualPay && ["upi", "bank", "whatsapp"].includes(o.payment_method) && o.market !== "INTL" && window.openPayLinkFor ? el("button", { class: "btn", type: "button", onclick: () => { $("opanel").close(); window.openPayLinkFor(o.id); } }, "Send payment link") : "") : "",
-        el("div", { class: "o-row" }, o.track_url ? el("button", { class: "btn small", type: "button", onclick: async () => { try { await navigator.clipboard.writeText(o.track_url); toast("Tracking link copied"); } catch { toast("Copy failed", true); } } }, "Copy customer tracking link") : "", ["cancelled", "returned"].includes(o.status) ? "" : el("button", { class: "btn small", type: "button", onclick: () => printShipLabel(o) }, "Print shipping label"))),
-      ...(window.intlOrderSection ? window.intlOrderSection(o) : []),
-      ...preorderSection(o),
-      el("h3", { class: "sec" }, "Customer"), el("dl", {}, ...row("Name", o.name || "—"), ...row("Phone", o.phone ? phoneLink(o) : "—"), ...row("Email", o.email || "—"), ...row("Ship to", [o.address, o.state, o.pincode].filter(Boolean).join(", ") || "—"), ...row("GSTIN", o.gstin || "—")),
-      el("h3", { class: "sec" }, "Items & payment"), el("table", { class: "items" }, el("tbody", {}, items)),
-      o.edit && o.edit.allowed ? el("button", { class: "btn small", type: "button", onclick: () => editItemsDialog(o) }, "Edit quantity & price") : "",
-      el("dl", {}, ...row("Subtotal", orderMoney(o, o.subtotal)), ...row(o.market === "INTL" ? "Taxes" : "GST", orderMoney(o, o.gst)), ...row("Total", orderMoney(o, o.total)), ...row("Paid", orderMoney(o, o.paid_paise)), ...row("Outstanding", orderMoney(o, o.outstanding_paise)), ...row("Method", methodTxt(o)), ...row("Order ID", o.id), ...row("Transaction", o.txn_id || "—"), ...row("Placed", when(o.created_at))),
-      o.payments.length ? el("p", { class: "sub" }, o.payments.map((p) => `${orderMoney(o, p.amount_paise)} ${p.method}${p.reference ? " (" + p.reference + ")" : ""} · ${p.recorded_by}`).join(" · ")) : "",
-      ...buildSection(o),
+    el("div", { class: "panel-head" }, el("div", {}, el("h2", { id: "optitle", class: "h0" }, `${o.name || "Guest"} · ${orderMoney(o, o.total)}`), el("p", { class: "sub" }, `Order ${orderRef(o)} · ${when(o.created_at)}`),
+      el("div", { class: "op-meta" }, payPill(o), fulPill(o), priPill(o), o.is_preorder ? el("span", { class: "pill pre" }, "Pre-order") : "")), el("button", { class: "btn small", type: "button", "aria-label": "Close", onclick: () => $("opanel").close() }, "✕")),
+    el("div", { class: "opanel-body" }, stepBar(o), el("div", { class: "o-acts" }, ...acts),
+      ...(window.intlOrderSection ? window.intlOrderSection(o) : []), ...preorderSection(o), ...buildSection(o),
+      el("h3", { class: "sec" }, "Items"), el("table", { class: "items" }, el("tbody", {}, items)),
+      el("div", { class: "op-total" }, el("span", {}, "Total"), el("span", {}, orderMoney(o, o.total))),
+      o.outstanding_paise > 0 ? el("div", { class: "op-total due" }, el("span", {}, "Still to pay"), el("span", {}, orderMoney(o, o.outstanding_paise))) : "",
+      el("p", { class: "sub" }, `${o.market === "INTL" ? "Taxes" : "GST"} ${orderMoney(o, o.gst)} included · ${methodTxt(o)}`),
+      o.edit && o.edit.allowed ? el("div", { class: "rowact" }, el("button", { class: "btn small", type: "button", onclick: () => editItemsDialog(o) }, "Edit quantity & price")) : "",
+      el("h3", { class: "sec" }, "Customer"), el("dl", {}, ...row("Phone", o.phone ? phoneLink(o) : "—"), ...row("Email", o.email || "—"), ...row("Ship to", place || "—"), ...(o.gstin ? row("GSTIN", o.gstin) : [])),
       el("h3", { class: "sec" }, "Shipments"), ...(shipCards.length ? shipCards : [el("p", { class: "sub" }, "Nothing shipped yet.")]),
-      el("h3", { class: "sec" }, "Order journey"), el("ol", { class: "timeline" }, tl),
-      el("h3", { class: "sec" }, "Customer emails"),
-      ...(o.notifications.length ? o.notifications.map((n) => el("div", { class: "sub" }, `${when(n.created_at)} · ${n.subject || n.event} · ${n.status}${n.detail ? " (" + n.detail + ")" : ""}`)) : [el("p", { class: "sub" }, o.email ? "Nothing sent yet. Emails go out when the order is confirmed, packed, shipped, out for delivery or delivered." : "No customer email on this order, so no emails are sent.")])
-    )
+      fold("Order journey", el("ol", { class: "timeline" }, tl)),
+      fold(`Customer emails (${o.notifications.length})`, ...(o.notifications.length ? o.notifications.map((n) => el("div", { class: "sub" }, `${when(n.created_at)} · ${n.subject || n.event} · ${n.status}${n.detail ? " (" + n.detail + ")" : ""}`)) : [el("p", { class: "sub" }, !o.email ? "No customer email on this order, so no emails are sent." : o.market === "INTL" ? "Nothing sent yet." : "Nothing sent yet. The customer is emailed when you add the AWB.")])),
+      fold("Payment and reference details", el("dl", {}, ...row("Subtotal", orderMoney(o, o.subtotal)), ...row(o.market === "INTL" ? "Taxes" : "GST", orderMoney(o, o.gst)), ...row("Total", orderMoney(o, o.total)), ...row("Paid", orderMoney(o, o.paid_paise)), ...row("Outstanding", orderMoney(o, o.outstanding_paise)), ...row("Order ID", o.id), ...row("Transaction", o.txn_id || "—")),
+        o.payments.length ? el("p", { class: "sub" }, o.payments.map((p) => `${orderMoney(o, p.amount_paise)} ${p.method}${p.reference ? " (" + p.reference + ")" : ""} · ${p.recorded_by}`).join(" · ")) : ""))
   );
   if (!$("opanel").open) $("opanel").showModal();
 }
 
 // ── wiring ───────────────────────────────────────────────────────────
-let ot; $("filters").addEventListener("input", () => { persistO(); clearTimeout(ot); ot = setTimeout(() => { O.page = 1; load(); }, 250); });
+let ot; $("filters").addEventListener("input", () => { persistO(); clearTimeout(ot); ot = setTimeout(() => { O.page = 1; load(true); }, 250); });
 $("filters").addEventListener("submit", (e) => e.preventDefault());
 $("oclear").onclick = clearO;
-$("prev").onclick = () => { O.page--; load(); }; $("next").onclick = () => { O.page++; load(); };
+$("prev").onclick = () => { O.page--; load(true); }; $("next").onclick = () => { O.page++; load(true); };
 restoreO(); drawChips();

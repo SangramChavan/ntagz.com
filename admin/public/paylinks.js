@@ -111,7 +111,7 @@ async function plCancelDuplicate(l) {
 }
 
 // ── create panel ─────────────────────────────────────────────────────
-const plFld = (id, label, input, hint) => el("div", { class: "field", id: "plf-" + id }, el("label", { for: id }, label), input, hint ? el("div", { class: "hint" }, hint) : "", el("div", { class: "err", role: "alert" }));
+const plFld = (id, label, input, hint) => el("div", { class: "field", id: "plf-" + id }, el("label", { for: input.id || id }, label), input, hint ? el("div", { class: "hint" }, hint) : "", el("div", { class: "err", role: "alert" }));
 function plShowErrors(fields) {
   document.querySelectorAll("#plpanel .field").forEach((f) => { f.classList.remove("bad"); const e = f.querySelector(".err"); if (e) e.textContent = ""; });
   let first = null;

@@ -72,9 +72,7 @@ function statusSwitch(p) {
 
 function actions(p) {
   return el("div", { class: "rowact" },
-    el("button", { class: "btn small", type: "button", onclick: () => openPanel(p.id) }, "Edit"),
-    el("button", { class: "btn small", type: "button", onclick: () => duplicate(p) }, "Duplicate"),
-    el("button", { class: "btn small danger", type: "button", onclick: () => deleteProduct(p) }, "Delete"));
+    el("button", { class: "btn small", type: "button", "aria-label": `Edit ${p.name}`, onclick: () => openPanel(p.id) }, "Edit")); // Duplicate and Delete are inside the edit panel
 }
 
 // ── list ─────────────────────────────────────────────────────────────
@@ -94,24 +92,24 @@ function emptyState(total) {
 }
 
 async function loadProducts() {
-  $("plist").replaceChildren(el("p", { class: "sub" }, "Loading…")); $("prows").replaceChildren();
+  $("plist").replaceChildren(el("p", { class: "sub" }, "Loading…")); $("prows").replaceChildren(el("tr", {}, el("td", { colspan: "5", class: "sub" }, "Loading…")));
   try {
     const d = await api("/api/products?" + pparams());
     P.pages = d.pages; P.page = d.page;
     $("ppageInfo").textContent = `Page ${d.page} of ${d.pages} · ${d.total} products`;
     $("pprev").disabled = d.page <= 1; $("pnext").disabled = d.page >= d.pages;
-    if (!d.products.length) { const e = emptyState(d.total); $("plist").replaceChildren(e); $("prows").replaceChildren(el("tr", {}, el("td", { colspan: "7" }, emptyState(d.total)))); return; }
+    if (!d.products.length) { const e = emptyState(d.total); $("plist").replaceChildren(e); $("prows").replaceChildren(el("tr", {}, el("td", { colspan: "5" }, emptyState(d.total)))); return; }
     $("plist").replaceChildren(...d.products.map((p) => el("div", { class: "prow" },
       el("div", { class: "top" }, thumb(p), el("div", { class: "grow" }, el("button", { class: "name", type: "button", onclick: () => openPanel(p.id) }, p.name), el("div", { class: "sub" }, `${p.sku} · ${p.category}`)), statusSwitch(p)),
       el("div", { class: "editrow" }, el("label", {}, "Price", priceInput(p)), el("label", {}, "Stock", stockInput(p), stockNote(p))),
       actions(p))));
     $("prows").replaceChildren(...d.products.map((p) => el("tr", {},
-      el("td", {}, el("div", { class: "pcell" }, thumb(p), el("button", { class: "name", type: "button", onclick: () => openPanel(p.id) }, p.name))),
-      el("td", { class: "mono" }, p.sku), el("td", {}, p.category), el("td", {}, priceInput(p)),
+      el("td", {}, el("div", { class: "pcell" }, thumb(p), el("div", {}, el("button", { class: "name", type: "button", onclick: () => openPanel(p.id) }, p.name), el("div", { class: "sub" }, `${p.sku} · ${p.category}`)))),
+      el("td", {}, priceInput(p)),
       el("td", {}, stockInput(p), stockNote(p)), el("td", {}, statusSwitch(p)), el("td", {}, actions(p)))));
   } catch (e) {
     $("plist").replaceChildren(loadError("Could not load products: " + e.message, loadProducts));
-    $("prows").replaceChildren(el("tr", {}, el("td", { colspan: "7" }, loadError("Could not load products: " + e.message, loadProducts))));
+    $("prows").replaceChildren(el("tr", {}, el("td", { colspan: "5" }, loadError("Could not load products: " + e.message, loadProducts))));
   }
 }
 const refresh = () => Promise.all([loadSummary(), loadProducts()]);
@@ -338,23 +336,15 @@ $("pfilters").addEventListener("submit", (e) => e.preventDefault());
 $("pclear").onclick = clearFilters;
 $("padd").onclick = () => openPanel(null);
 $("pprev").onclick = () => { P.page--; loadProducts(); }; $("pnext").onclick = () => { P.page++; loadProducts(); };
+const VIEW_NAMES = ["home", "orders", "products", "pricing", "rewards", "customers", "membership", "international", "paylinks", "partners", "leads", "quotes", "commissions", "wholesale"];
 function route() {
-  const [h, hq] = location.hash.split("?"); // "#/orders?q=abc12345" deep-links from the customer profile
-  const view = h === "#/products" ? "products" : h === "#/pricing" ? "pricing" : h === "#/rewards" ? "rewards" : h.startsWith("#/customers") ? "customers" : h === "#/membership" ? "membership" : h === "#/international" ? "international" : h === "#/paylinks" ? "paylinks" : h === "#/partners" ? "partners" : h === "#/leads" ? "leads" : h === "#/quotes" ? "quotes" : h === "#/commissions" ? "commissions" : h === "#/wholesale" ? "wholesale" : "orders";
-  for (const v of ["orders", "products", "pricing", "rewards", "customers", "membership", "international", "paylinks", "partners", "leads", "quotes", "commissions", "wholesale"]) { $("view-" + v).hidden = v !== view; $("nav-" + v).setAttribute("aria-current", v === view ? "page" : "false"); }
-  if (window.pricingVisible) window.pricingVisible(view === "pricing");
-  if (window.rewardsVisible) window.rewardsVisible(view === "rewards");
-  if (window.intlVisible) window.intlVisible(view === "international");
-  if (window.customersVisible) window.customersVisible(view === "customers");
-  if (window.membershipVisible) window.membershipVisible(view === "membership");
-  if (window.paylinksVisible) window.paylinksVisible(view === "paylinks");
-  if (window.partnersVisible) window.partnersVisible(view === "partners");
-  if (window.leadsVisible) window.leadsVisible(view === "leads");
-  if (window.quotesVisible) window.quotesVisible(view === "quotes");
-  if (window.commissionsVisible) window.commissionsVisible(view === "commissions");
-  if (window.wholesaleVisible) window.wholesaleVisible(view === "wholesale");
+  const [h, hq] = location.hash.split("?"); // "#/orders?q=abc12345" deep-links from the customer profile, Home and the new-order email
+  const seg = h.split("/")[1], view = VIEW_NAMES.includes(seg) ? seg : "home";
+  for (const v of VIEW_NAMES) { $("view-" + v).hidden = v !== view; $("nav-" + v).setAttribute("aria-current", v === view ? "page" : "false"); }
+  // each screen's file sets window.<name>Visible(on)
+  for (const v of VIEW_NAMES) { const fn = window[(v === "international" ? "intl" : v) + "Visible"]; if (fn) fn(v === view); }
   if (view === "products") { if (!P.loaded) { P.loaded = true; restoreFilters(); refresh(); } }
-  else if (view === "orders") { const q = new URLSearchParams(hq || "").get("q"); if (q !== null) { $("q").value = q.slice(0, 80); history.replaceState(null, "", "#/orders"); } load().catch(() => {}); }
+  else if (view === "orders") { openOrdersView(new URLSearchParams(hq || "")); }
 }
 document.querySelectorAll("nav a").forEach((a) => a.addEventListener("click", () => setTimeout(route, 0)));
 window.addEventListener("hashchange", route); window.addEventListener("DOMContentLoaded", route);

@@ -16,6 +16,7 @@ import { payLinkRoute } from "./paylinks.js"; // payment links: create, track, r
 import { adminV1 } from "../../packages/platform-core/src/http.js";
 import { quotePaymentLink } from "./quote-order.js"; // accepted quotation -> payment link (reuses the pay-links tool)
 import { flushOutbox } from "../../packages/platform-core/src/mail.js"; // partner emails: sent after changes, retried here every 15 min
+import { ALERT_CRON, queueOrderAlerts } from "./order-alerts.js"; // "new order" email to the super admin
 import { processDue as commissionsDue } from "../../packages/platform-core/src/commissions.js"; // release approved commissions after their hold, apply refunds // partner network: applications, approvals, activation (under /api/v1/admin/)
 
 const SESSION_TTL = 12 * 3600;
@@ -60,7 +61,10 @@ const VIEWS = { // admin filter chips -> SQL (fixed fragments; never built from 
   new: "status IN ('placed','confirmed')", paid: "payment_status='paid'",
   payment_pending: "payment_status='unpaid' AND status NOT IN ('cancelled','returned')",
   processing: "status='processing'", packed: "status='packed'", shipped: "status='shipped'", out_for_delivery: "status='out_for_delivery'",
-  delivered: "status='delivered'", on_hold: "status='on_hold'", awaiting_stock: "status='awaiting_stock'", cancelled: "status='cancelled'", returned: "status='returned'", preorders: "is_preorder=1",
+  delivered: "status='delivered'",
+  to_confirm: "status='placed'", to_pack: "status IN ('confirmed','processing','ready_to_pack')", to_ship: "status='packed'", in_transit: "status IN ('shipped','out_for_delivery')",
+  attention: "status IN ('on_hold','delivery_failed')", preorder_wait: "status IN ('preorder_confirmed','awaiting_stock')",
+  on_hold: "status='on_hold'", awaiting_stock: "status='awaiting_stock'", cancelled: "status='cancelled'", returned: "status='returned'", preorders: "is_preorder=1",
 };
 const SORTS = { created_at: "created_at", total: "total", name: "name" };
 const PAGE_SIZE = 25;
@@ -215,6 +219,35 @@ function filters(sp, intl = false) {
   return { sql: where.length ? "WHERE " + where.join(" AND ") : "", bind };
 }
 
+// Orders store product ids only; the admin shows the product's name (falls back to the id if the product is gone).
+async function nameItems(orders, env) {
+  const ids = [...new Set(orders.flatMap((o) => o.items.map((i) => i.id)).filter((x) => typeof x === "string"))].slice(0, 90); // D1 allows 100 bound values
+  if (!ids.length) return orders;
+  const { results } = await env.DB.prepare(`SELECT id,name FROM products WHERE id IN (${ids.map(() => "?").join(",")})`).bind(...ids).all();
+  const names = Object.fromEntries(results.map((p) => [p.id, p.name]));
+  return orders.map((o) => ({ ...o, items: o.items.map((i) => ({ ...i, name: i.name || names[i.id] })) }));
+}
+
+// Home: how many orders wait at each step, stock warnings, and what was paid per day (India orders, rupees; IST days).
+const HOME_DAYS = 14;
+const HOME_VIEWS = ["to_confirm", "to_pack", "to_ship", "in_transit", "delivered", "payment_pending", "attention", "preorder_wait", "preorders"];
+async function home(env) {
+  const intl = await INTLADM.hasIntl(env), inr = intl ? " AND market='IN'" : "";
+  const today = Math.floor((now() + IST_OFFSET) / 86400), from = (today - HOME_DAYS + 1) * 86400 - IST_OFFSET;
+  const [counts, days, stock] = await Promise.all([
+    env.DB.prepare(`SELECT count(*) "all", ${HOME_VIEWS.map((v) => `coalesce(sum(${VIEWS[v]}),0) ${v}`).join(", ")},
+      coalesce(sum(CASE WHEN ${VIEWS.payment_pending}${inr} THEN total-paid_paise ELSE 0 END),0) owed_paise${intl ? ", coalesce(sum(market='INTL' AND quote_status='required' AND status NOT IN ('cancelled','returned')),0) quotes_needed" : ""} FROM orders`).first(),
+    env.DB.prepare(`SELECT CAST((created_at+${IST_OFFSET})/86400 AS INTEGER) d, count(*) n, sum(paid_paise-refunded_paise) paise FROM orders
+      WHERE created_at>=? AND payment_status='paid' AND status NOT IN ('cancelled','returned')${inr} GROUP BY d`).bind(from).all(),
+    env.DB.prepare("SELECT coalesce(sum(stock_qty<=0),0) out, coalesce(sum(stock_qty>0 AND stock_qty<=low_stock_threshold),0) low FROM products WHERE active=1 AND track_stock=1").first(),
+  ]);
+  const byDay = new Map(days.results.map((r) => [r.d, r]));
+  return json({ counts, stock, days: Array.from({ length: HOME_DAYS }, (_, i) => {
+    const d = today - HOME_DAYS + 1 + i, r = byDay.get(d);
+    return { day: new Date(d * 86400000).toISOString().slice(0, 10), orders: r ? r.n : 0, paise: r ? r.paise : 0 };
+  }) });
+}
+
 async function listOrders(sp, env) {
   const intl = await INTLADM.hasIntl(env), cols = COLS + (intl ? INTLADM.INTL_COLS : "");
   const { sql, bind } = filters(sp, intl);
@@ -225,7 +258,7 @@ async function listOrders(sp, env) {
   const { results } = await env.DB.prepare(
     `SELECT ${cols} FROM orders ${sql} ORDER BY ${col} ${dir}, id LIMIT ${PAGE_SIZE} OFFSET ${(page - 1) * PAGE_SIZE}`
   ).bind(...bind).all();
-  return json({ orders: results.map(shape), page, pages: Math.max(1, Math.ceil(total / PAGE_SIZE)), total });
+  return json({ orders: await nameItems(results.map(shape), env), page, pages: Math.max(1, Math.ceil(total / PAGE_SIZE)), total });
 }
 
 async function getOrder(id, env) {
@@ -249,7 +282,7 @@ async function getOrder(id, env) {
   ].sort((x, y) => x.at - y.at);
   const lines = await env.DB.prepare("SELECT l.product_id,p.name,l.ready_qty,l.pre_qty FROM order_stock_lines l LEFT JOIN products p ON p.id=l.product_id WHERE l.order_id=? ORDER BY l.rowid").bind(id).all();
   const notifications = (await env.DB.prepare("SELECT event,status,detail,subject,created_at FROM notifications WHERE order_id=? ORDER BY created_at, rowid").bind(id).all()).results;
-  return { ...shape(o), edit: await editInfo(env, id), transit_days: DELIVERY.transitFor(o.pincode, !!o.priority_build), notifications, stock_lines: lines.results.map((l) => ({ ...l, name: l.name || l.product_id })), ...(await INTLADM.orderExtras(env, o)), ...(tok ? { track_url: `https://ntagz.com/${o.market === "INTL" ? "order/international.html" : "track.html"}?o=${id}&t=${tok}` } : {}), is_preorder: !!o.is_preorder, payments: pays.results, shipments, timeline, actions: allowedActions(o.status, !!o.is_preorder), status_label: STATUS_LABEL[o.status] || o.status };
+  return { ...(await nameItems([shape(o)], env))[0], edit: await editInfo(env, id), transit_days: DELIVERY.transitFor(o.pincode, !!o.priority_build), notifications, stock_lines: lines.results.map((l) => ({ ...l, name: l.name || l.product_id })), ...(await INTLADM.orderExtras(env, o)), ...(tok ? { track_url: `https://ntagz.com/${o.market === "INTL" ? "order/international.html" : "track.html"}?o=${id}&t=${tok}` } : {}), is_preorder: !!o.is_preorder, payments: pays.results, shipments, timeline, actions: allowedActions(o.status, !!o.is_preorder), status_label: STATUS_LABEL[o.status] || o.status };
 }
 
 const MANUAL_ORDER_METHODS = ["cash", "cod", "upi", "bank", "whatsapp"];
@@ -1403,7 +1436,13 @@ const PUBLIC_ASSETS = { "/style.css": "/style.css", "/login.js": "/login.js", "/
 const CRM_ASSETS = new Set(["/customers.js", "/crm-analytics.js", "/crm-campaigns.js", "/crm.css", "/membership.js", "/paylinks.js", "/partners.js", "/partners.css", "/leads.js", "/quotes.js", "/commissions.js", "/wholesale.js"]); // served only to signed-in admins
 
 export default {
-  async scheduled(_event, env, ctx) { ctx.waitUntil(Promise.all([crmScheduled(env), membershipTick(env).catch((e) => console.error('membership tick failed:', e && e.message)), flushOutbox(env, { limit: 25 }), commissionsDue(env.DB)])); },
+  async scheduled(event, env, ctx) {
+    if (event && event.cron === ALERT_CRON) {
+      ctx.waitUntil(queueOrderAlerts(env).catch((e) => console.error("order alerts failed:", e && e.message)).then(() => flushOutbox(env, { limit: 25 })));
+      return;
+    }
+    ctx.waitUntil(Promise.all([crmScheduled(env), membershipTick(env).catch((e) => console.error('membership tick failed:', e && e.message)), flushOutbox(env, { limit: 25 }), commissionsDue(env.DB)]));
+  },
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     const path = url.pathname;
@@ -1417,7 +1456,7 @@ export default {
       if (!asset) {
         const user = await session(request, env);
         if (path === "/") asset = user ? "/app.html" : "/login.html";
-        else if ((path === "/app.js" || path === "/orders.js" || path === "/products.js" || path === "/pricing.js" || path === "/rewards.js" || path === "/intl.js" || CRM_ASSETS.has(path)) && user) asset = path;
+        else if ((path === "/app.js" || path === "/home.js" || path === "/orders.js" || path === "/products.js" || path === "/pricing.js" || path === "/rewards.js" || path === "/intl.js" || CRM_ASSETS.has(path)) && user) asset = path;
         else return new Response("Not found", { status: 404, headers: SEC_HEADERS });
       }
       const res = await env.ASSETS.fetch(new Request(new URL(asset, url), { method: "GET" }));
@@ -1454,6 +1493,7 @@ export default {
       if (method === "GET" && path === "/api/me") return json({ email: actor });
       { const ql = method === "POST" && path.match(/^\/api\/v1\/admin\/quotes\/([0-9a-f-]{36})\/payment-link$/); if (ql) return await quotePaymentLink(env, actor, ql[1], body); }
       if (path.startsWith("/api/v1/admin/")) return await adminV1(request, env, actor, body, ctx); // own envelope; already behind session + CSRF above
+      if (method === "GET" && path === "/api/home") return await home(env);
       if (method === "GET" && path === "/api/orders") return await listOrders(url.searchParams, env);
       if (method === "GET" && path === "/api/orders.csv") return await exportCsv(url.searchParams, env);
 

@@ -16,7 +16,7 @@ Names only. **Values are never committed and never pasted into chat.** Secrets a
 ## Worker `ntagz-admin` (`admin.ntagz.com`, existing, extended)
 | Name | Kind | Purpose |
 |---|---|---|
-| `ADMIN_EMAILS` | secret | Allowlist of admin emails (maps to `hq_admin` for the partner screens until staff roles move to the unified identity) |
+| `ADMIN_EMAILS` | secret | Allowlist of admin emails. **The first address is the super admin and gets a "new order" email for every order** (maps to `hq_admin` for the partner screens until staff roles move to the unified identity) |
 | `RESEND_API_KEY` | secret | Admin OTP, order notifications, **partner emails (outbox sender)** |
 | `RESEND_WEBHOOK_SECRET`, `UNSUB_SECRET`, `CRM_VIEW_EMAILS`, `CRM_MANAGE_EMAILS`, `CRM_EXPORT_EMAILS`, `CRM_SEND_EMAILS`, `MARKETING_*` | secret / optional | CRM |
 | `HQ_NOTIFY_EMAILS` | var or secret, **new** | Comma-separated HQ inboxes that get "new partner application". Empty = no HQ notices |

@@ -165,3 +165,9 @@ WhatsApp/UPI/bank order: "Send payment link"); AI agents get one from `POST /api
 - **Deploy order:** apply migration 0020, then deploy both Workers, then publish the site. Before the migration, agent checkout keeps returning the
   old `?o=&k=` link, the pay page still honours old links, and the admin screen says to apply 0020.
 Tests: `node admin/stage2/test-pay-links.cjs` (both Workers on one database).
+
+## New-order email to the super admin
+Every new order (online, offline, international, wholesale) emails the **first** address in `ADMIN_EMAILS`. Code: `src/order-alerts.js`, run by the every-minute cron in `wrangler.jsonc`; template `order_placed` in `packages/platform-core/src/mail.js`. Each order is queued once in `email_outbox` and retried if Resend fails.
+- Deploy `ntagz-partner` **before** `ntagz-admin`: the partner Worker sends from the same outbox and must know the new template.
+- The first run also announces orders placed in the previous 24 hours. Older orders are never announced.
+- To send the emails to someone else, put their address first in `ADMIN_EMAILS` (this also moves the owner-only CRM permissions).
