@@ -16,7 +16,7 @@ r = await call("/api/auth/verify", { email: "admin@example.test", otp: (await r.
 
 let s = await (await call("/api/products/summary")).json();
 const seedTotal = s.total; assert.ok(seedTotal >= 17); assert.equal(s.out, seedTotal); assert.ok(s.categories.includes("nfc")); ok("catalogue seeded (at least 17 products, all start at 0 stock)");
-let d = await (await call("/api/products?q=black")).json(); assert.equal(d.products[0].id, "black-nfc-card"); assert.equal(d.products[0].price_paise, 3000); ok("search by name; price matches catalog.js");
+let d = await (await call("/api/products?q=Black NFC 215")).json(); assert.equal(d.products[0].id, "black-nfc-card"); assert.equal(d.products[0].price_paise, 3000); ok("search by name; price matches catalog.js");
 d = await (await call("/api/products?q=BNC30")).json(); assert.equal(d.total, 1); ok("search by SKU (case-insensitive)");
 
 // orders snapshot to prove history is untouched

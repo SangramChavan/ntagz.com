@@ -26,8 +26,8 @@ function setMenu(open) {
   document.body.classList.toggle("nav-open", open);
   $("menu").setAttribute("aria-expanded", String(open));
   $("scrim").hidden = !open;
-  $("content").inert = open; document.querySelector(".topbar").inert = open; // keyboard and screen readers stay inside the open menu
-  if (open) setTimeout(() => ($("sidebar").querySelector("a[aria-current=page]") || $("nav-orders")).focus(), 30); // after the drawer is visible
+  for (const n of [$("content"), $("tabbar"), document.querySelector(".topbar")]) n.inert = open; // keyboard and screen readers stay inside the open menu
+  if (open) setTimeout(() => ($("sidebar").querySelector("a[aria-current=page]") || $("nav-home")).focus(), 30); // after the drawer is visible
 }
 $("menu").onclick = () => setMenu(true);
 $("menuclose").onclick = () => { setMenu(false); $("menu").focus(); };
@@ -37,12 +37,13 @@ NAV_MQ.addEventListener("change", () => setMenu(false));
 document.querySelectorAll(".sb-nav a").forEach((a) => a.addEventListener("click", () => setMenu(false)));
 document.querySelector(".skip").addEventListener("click", (e) => { e.preventDefault(); $("content").focus(); }); // a "#content" hash would change the section
 function syncTitle() {
-  const h = location.hash.split("?")[0] || "#/orders";
-  const a = [...document.querySelectorAll(".sb-nav a")].find((x) => h.startsWith(x.getAttribute("href"))) || $("nav-orders");
-  const name = a.textContent.trim();
+  const h = location.hash.split("?")[0] || "#/home";
+  const a = [...document.querySelectorAll(".sb-nav a")].find((x) => h.startsWith(x.getAttribute("href"))) || $("nav-home");
+  const name = a.textContent.trim(), key = a.id.slice(4);
+  document.querySelectorAll("#tabbar a").forEach((t) => t.setAttribute("aria-current", t.dataset.tab === key ? "page" : "false"));
   document.title = "NTAGZ Admin — " + name; $("curview").textContent = name;
 }
-window.addEventListener("hashchange", syncTitle); syncTitle();
+window.addEventListener("hashchange", () => { if (document.body.classList.contains("nav-open")) setMenu(false); syncTitle(); }); syncTitle(); // Back closes an open menu too
 
 // One look for every "could not load" state: a short message and a Retry button. Shown in the table too, since the card list is hidden on wide screens.
 function loadError(text, retry, title) {

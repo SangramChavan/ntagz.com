@@ -63,6 +63,12 @@ assert.equal((await call(`/api/orders/${ids.online}/fulfilment`, { status: "bogu
 // CSV
 const csv = await (await call("/api/orders.csv")).text(); assert.match(csv, /'=cmd\|evil/); assert.ok(!/,=cmd/.test(csv)); ok("CSV neutralises formula injection");
 
+// Home: every count must equal the list its link opens, and the chart always has 14 days.
+assert.equal((await fetch(BASE + "/api/home")).status, 401);
+const homeData = await (await call("/api/home")).json();
+for (const v of ["to_confirm", "to_pack", "to_ship", "in_transit", "delivered", "payment_pending", "attention", "preorder_wait"]) assert.equal(homeData.counts[v], (await (await call("/api/orders?view=" + v)).json()).total, v);
+assert.equal(homeData.counts.all, (await (await call("/api/orders")).json()).total); assert.equal(homeData.days.length, 14); ok("Home counts match the order lists; signed-out visitors get none");
+
 // logout
 assert.equal((await call("/api/auth/logout", {})).status, 200);
 assert.equal((await call("/api/orders")).status, 401); ok("logout revokes session");

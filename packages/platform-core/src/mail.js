@@ -38,6 +38,10 @@ const T = {
     `Hi ${d.name || 'there'},`, `Ntagz approved quotation ${d.number} for ${d.businessName || 'your lead'} (${d.total}). It is valid until ${d.validUntil}.`, 'You can now send it to your customer and record their answer.'], cta: ['Open the quotation', partnerUrl(env) + '/quotes'] }),
   quotation_rejected: (d, env) => ({ subject: oneLine(`Quotation ${d.number} needs changes`), lines: [
     `Hi ${d.name || 'there'},`, `Ntagz did not approve quotation ${d.number} for ${d.businessName || 'your lead'}.`, `Reason from the team: “${d.note}”`, 'You can change it and send it again.'], cta: ['Open the quotation', partnerUrl(env) + '/quotes'] }),
+  order_placed: (d, env) => ({ subject: oneLine(`New order ${d.total}: ${d.name || 'Guest'} (${d.paid ? 'paid' : 'unpaid'})`), lines: [
+    `${d.name || 'Guest'}${d.place ? ` in ${d.place}` : ''} placed order ${d.ref}.`, ...(d.channel ? [`Type: ${d.channel}`] : []),
+    ...(Array.isArray(d.items) ? d.items.map(oneLine) : []), `Total: ${d.total}`, `Payment: ${d.paid ? 'Paid' : 'Not paid yet'}${d.method ? ` (${d.method})` : ''}`],
+    cta: ['Open the order', `${adminUrl(env)}/#/orders?q=${encodeURIComponent(d.ref || '')}`] }),
   hq_new_application: (d, env) => ({ subject: oneLine(`${d.resubmitted ? 'Updated' : 'New'} partner application: ${d.businessName || 'Unnamed'} (${TYPE[d.typeKey] || d.typeKey})`), lines: [
     `${d.businessName || 'A business'} in ${[d.city, d.state].filter(Boolean).join(', ') || 'an unspecified location'} ${d.resubmitted ? 'sent an updated application' : 'applied'} as ${TYPE[d.typeKey] || d.typeKey}.`], cta: ['Review in admin', adminUrl(env) + '/#/partners'] }),
 };

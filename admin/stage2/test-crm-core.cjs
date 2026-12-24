@@ -199,9 +199,11 @@ const NOW = Math.floor(Date.now() / 1000), DAY = 86400;
   sqlite.prepare("UPDATE orders SET status='delivered' WHERE id='o3'").run();
   assert.equal((await A(OW, `/api/crm/customers/${gk}/erase`, { confirm_email: "wrong@example.test", request_ref: "ticket 42" })).status, 400); assert.equal((await A(OW, `/api/crm/customers/${gk}/erase`, { confirm_email: "bob@example.test" })).status, 400); ok("erasure needs the typed email and a request reference");
   await P("/api/ev", { body: { events: [evt({ id: "bobev000001" })] }, cookie: cB });
+  sqlite.prepare("INSERT INTO email_outbox (id,to_email,template,data_json,dedupe_key,status) VALUES ('oa1','owner@example.test','order_placed','{\"name\":\"Bob\"}','order-alert:o3','sent')").run();
   r = await A(OW, `/api/crm/customers/${gk}/erase`, { confirm_email: "bob@example.test", request_ref: "ticket 42" }); assert.equal(r.status, 200);
   const bu = one("SELECT * FROM users WHERE id='bbbbbbbb-2222-2222-2222-222222222222'"); assert.equal(bu.name, null); assert.match(bu.email, /@erased\.invalid$/); assert.equal(one("SELECT count(*) n FROM sessions WHERE user_id=?", bu.id).n, 0); assert.equal(one("SELECT count(*) n FROM crm_events WHERE user_id=?", bu.id).n, 0);
   assert.equal(one("SELECT count(*) n FROM orders WHERE id='o3'").n, 1); assert.ok(!JSON.stringify(one("SELECT detail d FROM audit_log WHERE action='crm_erase'")).includes("bob@")); ok("erasure anonymises the profile, removes consent/activity/sessions, keeps orders for accounting, and audits without the email");
+  assert.equal(one("SELECT data_json d FROM email_outbox WHERE id='oa1'").d, "{}"); ok("erasure blanks the customer's details in new-order alerts");
 
   // ── retention ──
   sqlite.prepare("INSERT INTO crm_events (id,ts,sid,event) VALUES ('oldevent001',?,'sess00000001','page_view')").run(NOW - 400 * DAY);

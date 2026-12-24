@@ -16,7 +16,9 @@ async function call(path, body) {
 }
 const denied = (root) => root.replaceChildren(el("p", { class: "ca-state" }, "You do not have permission to view this."));
 const fail = (r) => toast(r.status === 403 ? "You do not have permission for this action" : r.d.error || "Something went wrong", true);
-const field = (label, input, hint) => el("div", { class: "field" }, el("label", {}, label), input, hint ? el("small", { class: "sub" }, hint) : "");
+let fieldNo = 0;
+const field = (label, input, hint) => { input.id = input.id || "ccf-" + ++fieldNo; return el("div", { class: "field" }, el("label", { for: input.id }, label), input, hint ? el("small", { class: "sub" }, hint) : ""); };
+const campaignHash = (id) => "customers/campaigns" + (id ? "?id=" + encodeURIComponent(id) : "");
 const when2 = (s) => (s ? when(s) : "—");
 const dtLocal = (s) => { if (!s) return ""; const d = new Date(s * 1000), p = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`; };
 
@@ -27,20 +29,22 @@ async function banner() {
 }
 
 // ── Campaigns ──
-CRM.register("campaigns", async (root, arg) => {
+// q comes from the address: ?id=<campaign or "new">, ?segment=<id> (from Segments), ?customer=<key> (from a customer profile)
+CRM.register("campaigns", async (root, q) => {
   root.replaceChildren(el("p", { class: "ca-state" }, "Loading…"));
-  if (arg) return editor(root, arg === "new" ? null : arg);
+  const id = q.get("id"), segment = q.get("segment") || "", customer = q.get("customer") || "";
+  if (id || segment || customer) return editor(root, id === "new" ? null : id, { segment, email: customer.startsWith("g:") ? customer.slice(2) : "" });
   const [b, r] = await Promise.all([banner(), call("/api/crm/campaigns")]);
   if (r.status === 403) return denied(root);
   if (r.status !== 200) return root.replaceChildren(el("p", { class: "ca-state" }, r.d.error || "Could not load campaigns"));
   const list = r.d.campaigns;
-  root.replaceChildren(b, el("div", { class: "ca-custom" }, el("h2", { class: "h0" }, "Campaigns"), el("button", { class: "btn primary small", type: "button", onclick: () => CRM.go("campaigns/new") }, "New campaign")),
+  root.replaceChildren(b, el("div", { class: "ca-custom" }, el("h2", { class: "h0" }, "Campaigns"), el("button", { class: "btn primary small", type: "button", onclick: () => CRM.go(campaignHash("new")) }, "New campaign")),
     list.length ? el("div", { class: "ca-grid" }, list.map((c) => el("div", { class: "ca-card" }, el("h3", {}, c.name), el("p", { class: "ca-why" }, `${c.status} · ${c.recipients} recipients · ${c.sent} sent · ${c.queued} queued`),
-      el("button", { class: "btn small", type: "button", onclick: () => CRM.go("campaigns/" + c.id) }, c.status === "draft" ? "Edit" : "Open")))) : el("p", { class: "ca-empty" }, "No campaigns yet."));
+      el("button", { class: "btn small", type: "button", onclick: () => CRM.go(campaignHash(c.id)) }, c.status === "draft" ? "Edit" : "Open")))) : el("p", { class: "ca-empty" }, "No campaigns yet."));
 });
 
-async function editor(root, id) {
-  const [seg, meta, cart, cur] = await Promise.all([call("/api/crm/segments"), call("/api/crm/segments/meta"), call("/api/campaigns"), id ? call("/api/crm/campaigns/" + id) : { status: 200, d: {} }]);
+async function editor(root, id, prefill = {}) {
+  const [seg, meta, cart, cur] = await Promise.all([call("/api/crm/segments"), call("/api/crm/segments/meta"), call("/api/campaigns"), id ? call("/api/crm/campaigns/" + encodeURIComponent(id)) : { status: 200, d: {} }]);
   if (cur.status === 403 || seg.status === 403) return denied(root);
   if (cur.status !== 200) return root.replaceChildren(el("p", { class: "ca-state" }, cur.d.error || "Campaign not found"));
   const c = cur.d.campaign || { name: "", subject: "", preview_text: "", body: { template: "standard", offer: { type: "announcement" }, products: [] }, status: "draft" };
@@ -52,9 +56,9 @@ async function editor(root, id) {
     limit: el("input", { type: "number", min: "1", max: "5000", value: v(c.send_limit) }), sched: el("input", { type: "datetime-local", value: dtLocal(c.scheduled_at) }),
     emails: el("textarea", { rows: "3", placeholder: "one address per line (they must still have opted in)" }),
   };
-  f.text.value = v(b.body); f.emails.value = (b.recipients || []).join("\n");
+  f.text.value = v(b.body); f.emails.value = (b.recipients || (prefill.email ? [prefill.email] : [])).join("\n");
   const segSel = el("select", {}, el("option", { value: "" }, "— none (individual addresses) —"), (seg.d.segments || []).map((s) => el("option", { value: s.id }, s.name)));
-  segSel.value = v(c.segment_id);
+  segSel.value = v(c.segment_id || prefill.segment);
   const tpl = el("select", {}, el("option", { value: "standard" }, "Standard (with images)"), el("option", { value: "minimal" }, "Minimal (text only)")); tpl.value = b.template || "standard";
   const prods = el("select", { multiple: "", size: "5", "aria-label": "Products" }, (meta.d.products || []).map((p) => el("option", { value: p.id }, p.name)));
   for (const o of prods.options) o.selected = (b.products || []).includes(o.value);
@@ -74,7 +78,7 @@ async function editor(root, id) {
   const save = async () => {
     const r = await call(cid ? "/api/crm/campaigns/" + cid : "/api/crm/campaigns", gather());
     if (r.status >= 300) { fail(r); return false; }
-    if (!cid) { cid = r.d.campaign.id; history.replaceState(null, "", "#campaigns/" + cid); }
+    if (!cid) { cid = r.d.campaign.id; history.replaceState(null, "", "#/" + campaignHash(cid)); }
     toast("Saved"); return true;
   };
   const audience = async () => {
@@ -106,9 +110,9 @@ async function editor(root, id) {
     if (!(await ask("Send this campaign?", [`"${f.name.value}" will be ${when_} to ${a.will_send} people who have opted in.`, "The recipient list is frozen when you confirm. This cannot be undone."], "Send to " + a.will_send, true))) return;
     const r = await call(`/api/crm/campaigns/${cid}/send`, { confirm: true, idempotency_key: rnd() });
     if (r.status >= 300) return fail(r);
-    toast(r.d.noop ? "Already sent or scheduled" : "Campaign " + r.d.campaign.status); CRM.go("campaigns/" + cid);
+    toast(r.d.noop ? "Already sent or scheduled" : "Campaign " + r.d.campaign.status); editor(root, cid);
   };
-  const cancel = async () => { if (!(await ask("Cancel this campaign?", ["Queued emails will not be sent."], "Cancel campaign", true))) return; const r = await call(`/api/crm/campaigns/${cid}/cancel`, {}); r.status < 300 ? (toast("Cancelled"), CRM.go("campaigns/" + cid)) : fail(r); };
+  const cancel = async () => { if (!(await ask("Cancel this campaign?", ["Queued emails will not be sent."], "Cancel campaign", true))) return; const r = await call(`/api/crm/campaigns/${cid}/cancel`, {}); r.status < 300 ? (toast("Cancelled"), editor(root, cid)) : fail(r); };
   const btn = (label, fn, cls = "") => el("button", { class: "btn small " + cls, type: "button", onclick: fn }, label);
   const form = el("div", { class: "ca-card" }, el("h3", {}, c.name || "New campaign"), el("p", { class: "ca-why" }, "Status: " + c.status + (locked ? " (read-only)" : "")),
     field("Name", f.name), field("Subject", f.subject), field("Preview text", f.preview), field("Heading", f.heading), field("Text (blank line = new paragraph)", f.text), field("Template", tpl),
@@ -117,7 +121,7 @@ async function editor(root, id) {
     field("Send limit (optional, max 5000)", f.limit), field("Schedule (optional, your local time)", f.sched));
   if (locked) form.querySelectorAll("input,select,textarea").forEach((n) => { n.disabled = true; });
   const actions = el("div", { class: "ca-custom" }, locked ? "" : btn("Save draft", save), btn("Review audience", audience), btn("Preview", preview), btn("Send test to me", testSend),
-    locked ? "" : btn(f.sched.value ? "Schedule…" : "Send…", sendNow, "primary"), ["draft", "scheduled", "sending"].includes(c.status) && cid ? btn("Cancel campaign", cancel) : "", btn("Back", () => CRM.go("campaigns")));
+    locked ? "" : btn(f.sched.value ? "Schedule…" : "Send…", sendNow, "primary"), ["draft", "scheduled", "sending"].includes(c.status) && cid ? btn("Cancel campaign", cancel) : "", btn("Back", () => CRM.go(campaignHash())));
   const rep = el("div", { class: "ca-card" }); if (locked) report(rep, cid);
   root.replaceChildren(await banner(), form, actions, out, pv, locked ? rep : "");
 }
@@ -142,7 +146,7 @@ CRM.register("journeys", async (root) => {
   if (r.status === 403) return denied(root);
   if (r.status !== 200) return root.replaceChildren(el("p", { class: "ca-state" }, r.d.error || "Could not load journeys"));
   root.replaceChildren(b, el("h2", { class: "h0" }, "Automated journeys"), el("p", { class: "ca-why" }, "Every journey starts off and in test mode. Test mode records who would receive an email and sends nothing."),
-    el("div", { class: "ca-grid" }, r.d.journeys.map((j) => card(j, meta.d.products || [], () => CRM.go("journeys")))));
+    el("div", { class: "ca-grid" }, r.d.journeys.map((j) => card(j, meta.d.products || [], () => CRM.pages.journeys(root)))));
 });
 
 function card(j, products, reload) {

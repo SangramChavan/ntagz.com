@@ -376,6 +376,8 @@ async function erase(ctx, m) {
     env.DB.prepare("DELETE FROM crm_tags WHERE ckey=?").bind(c.ckey), env.DB.prepare("DELETE FROM crm_notes WHERE ckey=?").bind(c.ckey),
     env.DB.prepare("DELETE FROM consent_log WHERE email=?").bind(c.email), env.DB.prepare("DELETE FROM marketing_contacts WHERE email=?").bind(c.email),
     env.DB.prepare("DELETE FROM journey_runs WHERE email=?").bind(c.email), env.DB.prepare("UPDATE campaign_recipients SET email = 'erased:' || id, user_id = NULL, provider_id = NULL, detail = NULL WHERE email = ?").bind(c.email),
+    // new-order alerts keep the customer's name; the row stays (its key stops a second alert) but its content goes
+    env.DB.prepare("UPDATE email_outbox SET data_json='{}', status=CASE WHEN status IN ('pending','sending') THEN 'skipped' ELSE status END WHERE dedupe_key IN (SELECT 'order-alert:' || id FROM crm_orders WHERE ckey=?)").bind(c.ckey),
   ];
   if (c.user_id) stmts.push(
     env.DB.prepare("DELETE FROM crm_events WHERE user_id=?").bind(c.user_id), env.DB.prepare("DELETE FROM sessions WHERE user_id=?").bind(c.user_id),
