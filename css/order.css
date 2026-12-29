@@ -1033,6 +1033,8 @@
       text-align: center;
     }
 
+    .pay-tab[hidden] { display: none; }
+
     .pay-tab.active {
       background: #fff;
       color: var(--ink);

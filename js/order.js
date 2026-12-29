@@ -559,6 +559,7 @@
 
   /* ── MAIN CALCULATION ─────────────────────────────────────── */
   var waBase = '';
+  var BANK_TRANSFER_ABOVE = 5000; /* ₹, grand total: bank transfer is offered only above this */
   function calculateQuote() {
     renderGroupNote();
     // GST is mandatory on every order — always applied.
@@ -706,6 +707,14 @@
     $('outDiscountAmt').textContent = totalDiscount > 0 ? '− ' + fmt(totalDiscount) : '₹0';
     $('outNet').textContent = fmt(netValue);
     $('outTotal').textContent = fmtNum(grandTotal);
+
+    /* Bank transfer is for larger orders. If the total drops while it is selected, go back to Razorpay; members are re-quoted
+       because points and membership apply to online payments only. */
+    $('tabBank').hidden = !(grandTotal > BANK_TRANSFER_ABOVE);
+    if ($('tabBank').hidden && $('tabBank').classList.contains('active')) {
+      switchPayTab('razorpay');
+      if (MQ.member) { calculateQuote(); return; }
+    }
 
     /* UPI ceiling */
     var upiNotice = $('upiLimitNotice');
